@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { AddIdeaModal } from './components/AddIdeaModal';
 import { AuthLanding } from './components/AuthLanding';
 import { BucketListView } from './components/BucketListView';
@@ -39,12 +40,14 @@ import type {
   MemoryEntry,
   MoodId,
   ProgressionState,
+  TimeFilter,
   UserProfile,
   VibeCategory,
   VibeFilter,
   WhereFilter,
   WhereLocation,
 } from './types/offscreen';
+import { PIXEL_EASE, getTabDirection } from './utils/motion';
 import {
   calculateSessionXp,
   computeOfflineStats,
@@ -91,8 +94,16 @@ export default function App() {
   });
 
   const [activeTab, setActiveTab] = useState<AppTab>('quest');
+  const [tabDirection, setTabDirection] = useState(0);
   const [whereFilter, setWhereFilter] = useState<WhereFilter>('Anywhere');
   const [vibeFilter, setVibeFilter] = useState<VibeFilter>('All');
+  const [timeFilter, setTimeFilter] = useState<TimeFilter>('All');
+
+  const handleSwitchTab = (nextTab: AppTab) => {
+    if (nextTab === activeTab) return;
+    setTabDirection(getTabDirection(activeTab, nextTab));
+    setActiveTab(nextTab);
+  };
 
   const [customActivities, setCustomActivities] = useState<Activity[]>([]);
   const [memories, setMemories] = useState<MemoryEntry[]>([]);
@@ -207,18 +218,25 @@ export default function App() {
     runStartMsRef.current = null;
     await signOutAccount(user.isDemo);
     setUser(null);
+    setTabDirection(0);
     setActiveTab('quest');
   };
 
   const handleChangeWhere = (where: WhereFilter) => {
     setWhereFilter(where);
-    const next = pickRandomQuest(allActivities, where, vibeFilter, null);
+    const next = pickRandomQuest(allActivities, where, vibeFilter, null, Math.random, timeFilter);
     if (next) setSelectedQuest(next);
   };
 
   const handleChangeVibe = (vibe: VibeFilter) => {
     setVibeFilter(vibe);
-    const next = pickRandomQuest(allActivities, whereFilter, vibe, null);
+    const next = pickRandomQuest(allActivities, whereFilter, vibe, null, Math.random, timeFilter);
+    if (next) setSelectedQuest(next);
+  };
+
+  const handleChangeTime = (time: TimeFilter) => {
+    setTimeFilter(time);
+    const next = pickRandomQuest(allActivities, whereFilter, vibeFilter, null, Math.random, time);
     if (next) setSelectedQuest(next);
   };
 
@@ -237,7 +255,7 @@ export default function App() {
     setIsRunning(false);
     setHasStarted(false);
     runStartMsRef.current = null;
-    setActiveTab('timer');
+    handleSwitchTab('timer');
   };
 
   const handleStartOrResumeTimer = () => {
@@ -306,6 +324,7 @@ export default function App() {
       saveDemoActivities(updated);
       setWhereFilter('Anywhere');
       setVibeFilter('All');
+      setTimeFilter('All');
       setSelectedQuest(newActivity);
       return;
     }
@@ -402,7 +421,7 @@ export default function App() {
 
   const handleFinishCelebration = () => {
     setPendingLog(null);
-    setActiveTab('scrapbook');
+    handleSwitchTab('scrapbook');
   };
 
   const handleDeleteMemory = async (id: string) => {
@@ -462,114 +481,126 @@ export default function App() {
     await deleteFirebaseBucketItem(user.uid, id);
   };
 
-  if (!user) {
-    return (
-      <AuthLanding
-        firebaseReady={firebaseReady}
-        onDemoLogin={handleEnterDemoMode}
-        onGoogleLogin={handleGoogleLogin}
-        onEmailLogin={handleEmailLogin}
-      />
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#1C1B18] flex flex-col">
-      <Navigation
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        user={user}
-        onSignOut={handleSignOut}
-        timerRunning={isRunning}
-        progression={progression}
-      />
-
-      <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 pb-28 md:pb-14">
-        {syncError && (
-          <div
-            role="alert"
-            className="mb-6 p-4 rounded-xl bg-[#D96B43]/10 border border-[#D96B43]/30 text-sm text-[#1C1B18] flex items-center justify-between gap-4"
-          >
-            <span>{syncError}</span>
-            <button
-              type="button"
-              onClick={() => setSyncError(null)}
-              className="text-xs font-semibold underline cursor-pointer"
-            >
-              Dismiss
-            </button>
-          </div>
-        )}
-
-        {activeTab === 'quest' && (
-          <QuestRoulette
-            activities={allActivities}
-            activeQuest={selectedQuest}
-            whereFilter={whereFilter}
-            vibeFilter={vibeFilter}
-            onChangeWhere={handleChangeWhere}
-            onChangeVibe={handleChangeVibe}
-            onSelectQuest={setSelectedQuest}
-            onAcceptQuest={handleAcceptQuest}
-            onOpenAddIdea={() => setIsAddIdeaOpen(true)}
-          />
-        )}
-
-        {activeTab === 'timer' && (
-          <PresentTimer
-            quest={timerQuest}
-            customSessionTitle={customSessionTitle}
-            onChangeCustomTitle={setCustomSessionTitle}
-            goalMinutes={goalMinutes}
-            onSelectGoal={setGoalMinutes}
-            elapsedSeconds={elapsedSeconds}
-            isRunning={isRunning}
-            hasStarted={hasStarted}
-            onStartOrResume={handleStartOrResumeTimer}
-            onPause={handlePauseTimer}
-            onReset={handleResetTimer}
-            onCompleteSession={handleCompleteSession}
-            onPickQuestFromRoulette={() => setActiveTab('quest')}
-          />
-        )}
-
-        {activeTab === 'scrapbook' && (
-          <ScrapbookView
-            memories={memories}
-            stats={stats}
+    <MotionConfig reducedMotion="user">
+      {!user ? (
+        <AuthLanding
+          firebaseReady={firebaseReady}
+          onDemoLogin={handleEnterDemoMode}
+          onGoogleLogin={handleGoogleLogin}
+          onEmailLogin={handleEmailLogin}
+        />
+      ) : (
+        <div className="min-h-screen bg-[#FAF8F5] text-[#1C1B18] flex flex-col">
+          <Navigation
+            activeTab={activeTab}
+            onSelectTab={handleSwitchTab}
+            user={user}
+            onSignOut={handleSignOut}
+            timerRunning={isRunning}
             progression={progression}
-            onDeleteMemory={handleDeleteMemory}
-            onGoToQuest={() => setActiveTab('quest')}
           />
-        )}
 
-        {activeTab === 'bucket' && (
-          <BucketListView
-            items={bucketList}
-            onAddItem={handleAddBucketItem}
-            onCheckOffToMemory={handleCheckOffBucketItem}
-            onDeleteItem={handleDeleteBucketItem}
+          <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 pb-28 md:pb-14">
+            {syncError && (
+              <div
+                role="alert"
+                className="mb-6 p-4 rounded-xl bg-[#D96B43]/10 border border-[#D96B43]/30 text-sm text-[#1C1B18] flex items-center justify-between gap-4"
+              >
+                <span>{syncError}</span>
+                <button
+                  type="button"
+                  onClick={() => setSyncError(null)}
+                  className="text-xs font-semibold underline cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={activeTab}
+                initial={{ opacity: 0, y: 10, x: tabDirection * 10 }}
+                animate={{ opacity: 1, y: 0, x: 0 }}
+                exit={{ opacity: 0, y: -6, x: tabDirection * -8 }}
+                transition={{ duration: 0.22, ease: PIXEL_EASE }}
+              >
+                {activeTab === 'quest' && (
+                  <QuestRoulette
+                    activities={allActivities}
+                    activeQuest={selectedQuest}
+                    whereFilter={whereFilter}
+                    vibeFilter={vibeFilter}
+                    timeFilter={timeFilter}
+                    onChangeWhere={handleChangeWhere}
+                    onChangeVibe={handleChangeVibe}
+                    onChangeTime={handleChangeTime}
+                    onSelectQuest={setSelectedQuest}
+                    onAcceptQuest={handleAcceptQuest}
+                    onOpenAddIdea={() => setIsAddIdeaOpen(true)}
+                  />
+                )}
+
+                {activeTab === 'timer' && (
+                  <PresentTimer
+                    quest={timerQuest}
+                    customSessionTitle={customSessionTitle}
+                    onChangeCustomTitle={setCustomSessionTitle}
+                    goalMinutes={goalMinutes}
+                    onSelectGoal={setGoalMinutes}
+                    elapsedSeconds={elapsedSeconds}
+                    isRunning={isRunning}
+                    hasStarted={hasStarted}
+                    onStartOrResume={handleStartOrResumeTimer}
+                    onPause={handlePauseTimer}
+                    onReset={handleResetTimer}
+                    onCompleteSession={handleCompleteSession}
+                    onPickQuestFromRoulette={() => handleSwitchTab('quest')}
+                  />
+                )}
+
+                {activeTab === 'scrapbook' && (
+                  <ScrapbookView
+                    memories={memories}
+                    stats={stats}
+                    progression={progression}
+                    onDeleteMemory={handleDeleteMemory}
+                    onGoToQuest={() => handleSwitchTab('quest')}
+                  />
+                )}
+
+                {activeTab === 'bucket' && (
+                  <BucketListView
+                    items={bucketList}
+                    onAddItem={handleAddBucketItem}
+                    onCheckOffToMemory={handleCheckOffBucketItem}
+                    onDeleteItem={handleDeleteBucketItem}
+                  />
+                )}
+              </motion.div>
+            </AnimatePresence>
+          </main>
+
+          <AddIdeaModal
+            isOpen={isAddIdeaOpen}
+            onClose={() => setIsAddIdeaOpen(false)}
+            onAdd={handleAddCustomIdea}
           />
-        )}
-      </main>
 
-      <AddIdeaModal
-        isOpen={isAddIdeaOpen}
-        onClose={() => setIsAddIdeaOpen(false)}
-        onAdd={handleAddCustomIdea}
-      />
-
-      <LogMomentModal
-        isOpen={pendingLog !== null}
-        activityTitle={pendingLog?.activityTitle ?? ''}
-        where={pendingLog?.where ?? 'At Home'}
-        vibe={pendingLog?.vibe ?? 'Cozy Solo'}
-        suggestedMinutes={pendingLog?.suggestedMinutes ?? 20}
-        currentStreak={stats.currentStreak}
-        onClose={() => setPendingLog(null)}
-        onSave={handleSaveMemory}
-        onFinishCelebration={handleFinishCelebration}
-      />
-    </div>
+          <LogMomentModal
+            isOpen={pendingLog !== null}
+            activityTitle={pendingLog?.activityTitle ?? ''}
+            where={pendingLog?.where ?? 'At Home'}
+            vibe={pendingLog?.vibe ?? 'Cozy Solo'}
+            suggestedMinutes={pendingLog?.suggestedMinutes ?? 20}
+            currentStreak={stats.currentStreak}
+            onClose={() => setPendingLog(null)}
+            onSave={handleSaveMemory}
+            onFinishCelebration={handleFinishCelebration}
+          />
+        </div>
+      )}
+    </MotionConfig>
   );
 }

@@ -1,6 +1,8 @@
 import React from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Play, Pause, CheckCircle2, RotateCcw, Compass } from 'lucide-react';
 import type { Activity } from '../types/offscreen';
+import { PIXEL_EASE, PIXEL_HOVER, PIXEL_SPRING, PIXEL_TAP } from '../utils/motion';
 import { formatClockSeconds } from '../utils/offscreenLogic';
 
 export type TimerPresetMinutes = 20 | 45 | 60 | 120 | null; // null = Open-Ended
@@ -73,14 +75,17 @@ export const PresentTimer: React.FC<PresentTimerProps> = ({
           </p>
         </div>
 
-        <button
+        <motion.button
           type="button"
           onClick={onPickQuestFromRoulette}
+          whileHover={PIXEL_HOVER}
+          whileTap={PIXEL_TAP}
+          transition={PIXEL_SPRING}
           className="min-h-[44px] px-4 py-2 rounded-xl border border-[#E8E4DC] bg-white hover:bg-[#FAF8F5] text-sm font-medium text-[#1C1B18] inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
         >
           <Compass className="w-4 h-4 text-[#D96B43]" />
           <span>{quest ? 'Swap Quest' : 'Pick from Roulette'}</span>
-        </button>
+        </motion.button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
@@ -129,21 +134,33 @@ export const PresentTimer: React.FC<PresentTimerProps> = ({
             <div className="flex flex-wrap gap-2" role="group" aria-label="Select focus duration">
               {PRESETS.map((preset) => {
                 const active = goalMinutes === preset.minutes;
+                const disabled = hasStarted && isRunning;
                 return (
-                  <button
+                  <motion.button
                     key={preset.label}
                     type="button"
-                    disabled={hasStarted && isRunning}
+                    disabled={disabled}
                     aria-pressed={active}
                     onClick={() => onSelectGoal(preset.minutes)}
-                    className={`min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-medium tabular-nums whitespace-nowrap transition-all duration-200 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                    whileHover={disabled ? undefined : PIXEL_HOVER}
+                    whileTap={disabled ? undefined : PIXEL_TAP}
+                    transition={PIXEL_SPRING}
+                    className={`relative min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-medium tabular-nums whitespace-nowrap transition-colors duration-200 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                       active
-                        ? 'bg-[#1C1B18] text-[#FAF8F5]'
+                        ? 'text-[#FAF8F5]'
                         : 'bg-[#FAF8F5] text-[#6E6A63] hover:text-[#1C1B18] border border-[#E8E4DC]'
                     }`}
                   >
-                    {preset.label}
-                  </button>
+                    {active && (
+                      <motion.span
+                        layoutId="timer-preset-pill"
+                        transition={PIXEL_SPRING}
+                        className="absolute inset-0 rounded-xl bg-[#1C1B18]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="relative z-10">{preset.label}</span>
+                  </motion.button>
                 );
               })}
             </div>
@@ -158,7 +175,57 @@ export const PresentTimer: React.FC<PresentTimerProps> = ({
         {/* Right Column: Minimalist Focus Dial */}
         <div className="lg:col-span-7 bg-white border border-[#E8E4DC] rounded-2xl p-6 sm:p-8 shadow-[0_6px_28px_rgba(28,27,24,0.05)] flex flex-col items-center justify-center text-center space-y-6">
           <div className="relative w-56 h-56 flex items-center justify-center">
-            <svg className="w-full h-full -rotate-90" viewBox="0 0 212 212" aria-hidden="true">
+            {/* Gentle concentric breathing halo & ripple while active */}
+            <motion.div
+              aria-hidden="true"
+              initial={false}
+              animate={
+                isRunning
+                  ? {
+                      scale: [1, 1.07, 1],
+                      opacity: [0.35, 0.75, 0.35],
+                    }
+                  : { scale: 1, opacity: 0 }
+              }
+              transition={
+                isRunning
+                  ? {
+                      duration: 2.8,
+                      repeat: Infinity,
+                      ease: 'easeInOut',
+                    }
+                  : { duration: 0.3, ease: PIXEL_EASE }
+              }
+              className={`absolute inset-3 rounded-full pointer-events-none ${
+                isGoalReached ? 'bg-[#2D4F3E]/12' : 'bg-[#D96B43]/12'
+              }`}
+            />
+            <motion.div
+              aria-hidden="true"
+              initial={false}
+              animate={
+                isRunning
+                  ? {
+                      scale: [1, 1.15, 1],
+                      opacity: [0.24, 0, 0.24],
+                    }
+                  : { scale: 1, opacity: 0 }
+              }
+              transition={
+                isRunning
+                  ? {
+                      duration: 2.8,
+                      repeat: Infinity,
+                      ease: 'easeOut',
+                    }
+                  : { duration: 0.25, ease: PIXEL_EASE }
+              }
+              className={`absolute inset-2 rounded-full border pointer-events-none ${
+                isGoalReached ? 'border-[#2D4F3E]/30' : 'border-[#D96B43]/30'
+              }`}
+            />
+
+            <svg className="relative z-10 w-full h-full -rotate-90" viewBox="0 0 212 212" aria-hidden="true">
               <circle
                 cx="106"
                 cy="106"
@@ -167,7 +234,7 @@ export const PresentTimer: React.FC<PresentTimerProps> = ({
                 stroke="#E8E4DC"
                 strokeWidth="8"
               />
-              <circle
+              <motion.circle
                 cx="106"
                 cy="106"
                 r={radius}
@@ -176,17 +243,30 @@ export const PresentTimer: React.FC<PresentTimerProps> = ({
                 strokeWidth="8"
                 strokeLinecap="round"
                 strokeDasharray={circumference}
-                strokeDashoffset={strokeDashoffset}
-                className="transition-[stroke-dashoffset] duration-300"
+                initial={false}
+                animate={{ strokeDashoffset }}
+                transition={{ duration: 0.45, ease: PIXEL_EASE }}
               />
             </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-xs font-medium text-[#6E6A63] mb-1">
-                {goalMinutes === null
-                  ? 'Elapsed'
-                  : isGoalReached
-                    ? 'Goal reached'
-                    : 'Remaining'}
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center">
+              <span className="text-xs font-medium text-[#6E6A63] mb-1 inline-flex items-center gap-1.5">
+                {isRunning && (
+                  <motion.span
+                    aria-hidden="true"
+                    animate={{ scale: [1, 1.35, 1], opacity: [0.65, 1, 0.65] }}
+                    transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      isGoalReached ? 'bg-[#2D4F3E]' : 'bg-[#D96B43]'
+                    }`}
+                  />
+                )}
+                <span>
+                  {goalMinutes === null
+                    ? 'Elapsed'
+                    : isGoalReached
+                      ? 'Goal reached'
+                      : 'Remaining'}
+                </span>
               </span>
               <span
                 data-testid="timer-display"
@@ -204,44 +284,62 @@ export const PresentTimer: React.FC<PresentTimerProps> = ({
 
           <div className="w-full max-w-md flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             {!isRunning ? (
-              <button
+              <motion.button
                 type="button"
                 onClick={onStartOrResume}
-                className="min-h-[48px] px-5 py-3 rounded-xl bg-[#D96B43] hover:bg-[#c55d37] active:scale-[0.98] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-all duration-200 cursor-pointer flex-1"
+                whileHover={PIXEL_HOVER}
+                whileTap={PIXEL_TAP}
+                transition={PIXEL_SPRING}
+                className="min-h-[48px] px-5 py-3 rounded-xl bg-[#D96B43] hover:bg-[#c55d37] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors duration-200 cursor-pointer flex-1"
               >
                 <Play className="w-4 h-4" />
                 <span>{hasStarted ? 'Resume Session' : 'Start Session'}</span>
-              </button>
+              </motion.button>
             ) : (
-              <button
+              <motion.button
                 type="button"
                 onClick={onPause}
-                className="min-h-[48px] px-5 py-3 rounded-xl bg-[#1C1B18] hover:bg-[#33312c] active:scale-[0.98] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-all duration-200 cursor-pointer flex-1"
+                whileHover={PIXEL_HOVER}
+                whileTap={PIXEL_TAP}
+                transition={PIXEL_SPRING}
+                className="min-h-[48px] px-5 py-3 rounded-xl bg-[#1C1B18] hover:bg-[#33312c] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors duration-200 cursor-pointer flex-1"
               >
                 <Pause className="w-4 h-4" />
                 <span>Pause</span>
-              </button>
+              </motion.button>
             )}
 
-            <button
+            <motion.button
               type="button"
               onClick={onCompleteSession}
-              className="min-h-[48px] px-5 py-3 rounded-xl bg-[#2D4F3E] hover:bg-[#233f31] active:scale-[0.98] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-all duration-200 cursor-pointer flex-1"
+              whileHover={PIXEL_HOVER}
+              whileTap={PIXEL_TAP}
+              transition={PIXEL_SPRING}
+              className="min-h-[48px] px-5 py-3 rounded-xl bg-[#2D4F3E] hover:bg-[#233f31] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors duration-200 cursor-pointer flex-1"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>Complete Session</span>
-            </button>
+            </motion.button>
 
-            {hasStarted && (
-              <button
-                type="button"
-                onClick={onReset}
-                aria-label="Reset timer"
-                className="min-h-[48px] min-w-[48px] px-3 py-3 rounded-xl border border-[#E8E4DC] bg-[#FAF8F5] hover:bg-[#EFEAE0] text-[#6E6A63] hover:text-[#1C1B18] flex items-center justify-center transition-colors cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </button>
-            )}
+            <AnimatePresence initial={false}>
+              {hasStarted && (
+                <motion.button
+                  key="reset-timer-btn"
+                  type="button"
+                  onClick={onReset}
+                  aria-label="Reset timer"
+                  initial={{ opacity: 0, scale: 0.85 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.85 }}
+                  whileHover={PIXEL_HOVER}
+                  whileTap={PIXEL_TAP}
+                  transition={PIXEL_SPRING}
+                  className="min-h-[48px] min-w-[48px] px-3 py-3 rounded-xl border border-[#E8E4DC] bg-[#FAF8F5] hover:bg-[#EFEAE0] text-[#6E6A63] hover:text-[#1C1B18] flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                </motion.button>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </div>

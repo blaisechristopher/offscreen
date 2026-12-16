@@ -1,4 +1,5 @@
 import React from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Trash2,
   Compass,
@@ -17,7 +18,15 @@ import {
 } from 'lucide-react';
 import { FIELD_STAMPS, MOOD_OPTIONS } from '../data/activities';
 import type { BadgeId, MemoryEntry, OfflineStats, ProgressionState } from '../types/offscreen';
+import {
+  getStaggerDelay,
+  PIXEL_EASE,
+  PIXEL_HOVER,
+  PIXEL_SPRING,
+  PIXEL_TAP,
+} from '../utils/motion';
 import { formatDurationLabel, formatJournalDate, getRankProgress } from '../utils/offscreenLogic';
+import { AnimatedNumber } from './MotionPrimitives';
 
 interface ScrapbookViewProps {
   memories: MemoryEntry[];
@@ -68,8 +77,11 @@ export const ScrapbookView: React.FC<ScrapbookViewProps> = ({
       </div>
 
       {/* Field Journal Level Progress Card */}
-      <div
+      <motion.div
         data-testid="level-progress-card"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, ease: PIXEL_EASE }}
         className="bg-white border border-[#E8E4DC] rounded-2xl p-5 sm:p-6 shadow-[0_2px_12px_rgba(28,27,24,0.04)] space-y-4"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -84,7 +96,7 @@ export const ScrapbookView: React.FC<ScrapbookViewProps> = ({
 
           <div className="text-left sm:text-right">
             <span className="font-editorial text-xl font-semibold text-[#1C1B18] tabular-nums">
-              {progression.xp.toLocaleString()} XP
+              <AnimatedNumber value={progression.xp} formatLocale suffix=" XP" />
             </span>
             {rankInfo.nextRank ? (
               <p className="text-xs text-[#6E6A63] tabular-nums">
@@ -104,16 +116,24 @@ export const ScrapbookView: React.FC<ScrapbookViewProps> = ({
           aria-label="Progress to next Field Journal rank"
           className="w-full h-3 rounded-full bg-[#FAF8F5] border border-[#E8E4DC] overflow-hidden"
         >
-          <div
-            className="h-full bg-[#D96B43] rounded-full transition-all duration-500"
-            style={{ width: `${rankInfo.progressPercent}%` }}
+          <motion.div
+            className="h-full bg-[#D96B43] rounded-full"
+            initial={{ width: 0 }}
+            animate={{ width: `${rankInfo.progressPercent}%` }}
+            transition={{ duration: 0.75, ease: PIXEL_EASE }}
           />
         </div>
-      </div>
+      </motion.div>
 
       {/* Three Offline Stat Summary Cards */}
       <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
-        <div className="bg-white border border-[#E8E4DC] rounded-2xl p-3.5 sm:p-5 shadow-[0_2px_10px_rgba(28,27,24,0.03)]">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, delay: 0.03, ease: PIXEL_EASE }}
+          whileHover={PIXEL_HOVER}
+          className="bg-white border border-[#E8E4DC] rounded-2xl p-3.5 sm:p-5 shadow-[0_2px_10px_rgba(28,27,24,0.03)]"
+        >
           <span className="block text-[11px] sm:text-xs font-medium text-[#6E6A63] leading-snug">
             Total Hours Offscreen
           </span>
@@ -121,11 +141,17 @@ export const ScrapbookView: React.FC<ScrapbookViewProps> = ({
             data-testid="stat-total-hours"
             className="font-editorial text-2xl sm:text-3xl font-semibold tabular-nums text-[#1C1B18] mt-1"
           >
-            {stats.totalHours}h
+            <AnimatedNumber value={stats.totalHours} decimals={1} suffix="h" />
           </p>
-        </div>
+        </motion.div>
 
-        <div className="bg-white border border-[#E8E4DC] rounded-2xl p-3.5 sm:p-5 shadow-[0_2px_10px_rgba(28,27,24,0.03)]">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, delay: 0.06, ease: PIXEL_EASE }}
+          whileHover={PIXEL_HOVER}
+          className="bg-white border border-[#E8E4DC] rounded-2xl p-3.5 sm:p-5 shadow-[0_2px_10px_rgba(28,27,24,0.03)]"
+        >
           <span className="block text-[11px] sm:text-xs font-medium text-[#6E6A63] leading-snug">
             Quests Completed
           </span>
@@ -133,11 +159,17 @@ export const ScrapbookView: React.FC<ScrapbookViewProps> = ({
             data-testid="stat-quests-completed"
             className="font-editorial text-2xl sm:text-3xl font-semibold tabular-nums text-[#2D4F3E] mt-1"
           >
-            {stats.questsCompleted}
+            <AnimatedNumber value={stats.questsCompleted} />
           </p>
-        </div>
+        </motion.div>
 
-        <div className="bg-white border border-[#E8E4DC] rounded-2xl p-3.5 sm:p-5 shadow-[0_2px_10px_rgba(28,27,24,0.03)]">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, delay: 0.09, ease: PIXEL_EASE }}
+          whileHover={PIXEL_HOVER}
+          className="bg-white border border-[#E8E4DC] rounded-2xl p-3.5 sm:p-5 shadow-[0_2px_10px_rgba(28,27,24,0.03)]"
+        >
           <span className="block text-[11px] sm:text-xs font-medium text-[#6E6A63] leading-snug">
             Current Streak
           </span>
@@ -145,9 +177,10 @@ export const ScrapbookView: React.FC<ScrapbookViewProps> = ({
             data-testid="stat-current-streak"
             className="font-editorial text-2xl sm:text-3xl font-semibold tabular-nums text-[#D96B43] mt-1"
           >
-            {stats.currentStreak} {stats.currentStreak === 1 ? 'day' : 'days'}
+            <AnimatedNumber value={stats.currentStreak} />{' '}
+            {stats.currentStreak === 1 ? 'day' : 'days'}
           </p>
-        </div>
+        </motion.div>
       </div>
 
       {/* Memory Feed Index Cards */}
@@ -164,64 +197,81 @@ export const ScrapbookView: React.FC<ScrapbookViewProps> = ({
             <p className="text-sm text-[#6E6A63] max-w-md mx-auto">
               Pick a side quest or start a Present Mode timer, then log how the offline time felt.
             </p>
-            <button
+            <motion.button
               type="button"
               onClick={onGoToQuest}
+              whileHover={PIXEL_HOVER}
+              whileTap={PIXEL_TAP}
+              transition={PIXEL_SPRING}
               className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#D96B43] hover:bg-[#c55d37] text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
             >
               <Compass className="w-4 h-4" />
               <span>Find a Side Quest</span>
-            </button>
+            </motion.button>
           </div>
         ) : (
           <div
             data-testid="memory-feed"
             className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"
           >
-            {memories.map((mem) => {
-              const moodInfo = MOOD_OPTIONS.find((m) => m.id === mem.mood) ?? MOOD_OPTIONS[0];
-              return (
-                <article
-                  key={mem.id}
-                  className="bg-white border border-[#E8E4DC] rounded-2xl p-6 shadow-[0_2px_12px_rgba(28,27,24,0.04)] flex flex-col justify-between gap-4 transition-all duration-200 hover:shadow-[0_6px_20px_rgba(28,27,24,0.07)]"
-                >
-                  <div className="space-y-3">
-                    {/* Ruled Index Card Top Meta */}
-                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#E8E4DC]">
-                      <span className="text-xs font-medium text-[#6E6A63] tabular-nums">
-                        {formatJournalDate(mem.completedAt)} · {formatDurationLabel(mem.durationMinutes)}
-                      </span>
-                      <span className="text-xs font-medium text-[#2D4F3E] whitespace-nowrap">
-                        <span aria-hidden="true">{moodInfo.emoji} </span>
-                        {moodInfo.label}
-                      </span>
+            <AnimatePresence initial={false} mode="popLayout">
+              {memories.map((mem, idx) => {
+                const moodInfo = MOOD_OPTIONS.find((m) => m.id === mem.mood) ?? MOOD_OPTIONS[0];
+                return (
+                  <motion.article
+                    key={mem.id}
+                    layout
+                    initial={{ opacity: 0, y: 14, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.94, y: -8 }}
+                    transition={{
+                      duration: 0.28,
+                      delay: getStaggerDelay(idx, 0.03, 0.36),
+                      ease: PIXEL_EASE,
+                    }}
+                    whileHover={PIXEL_HOVER}
+                    className="bg-white border border-[#E8E4DC] rounded-2xl p-6 shadow-[0_2px_12px_rgba(28,27,24,0.04)] flex flex-col justify-between gap-4 transition-shadow duration-200 hover:shadow-[0_6px_20px_rgba(28,27,24,0.07)]"
+                  >
+                    <div className="space-y-3">
+                      {/* Ruled Index Card Top Meta */}
+                      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#E8E4DC]">
+                        <span className="text-xs font-medium text-[#6E6A63] tabular-nums">
+                          {formatJournalDate(mem.completedAt)} · {formatDurationLabel(mem.durationMinutes)}
+                        </span>
+                        <span className="text-xs font-medium text-[#2D4F3E] whitespace-nowrap">
+                          <span aria-hidden="true">{moodInfo.emoji} </span>
+                          {moodInfo.label}
+                        </span>
+                      </div>
+
+                      <h3 className="font-editorial text-lg leading-snug text-[#1C1B18]">
+                        {mem.activityTitle}
+                      </h3>
+
+                      <p className="text-sm text-[#6E6A63] leading-relaxed">
+                        “{mem.note}”
+                      </p>
                     </div>
 
-                    <h3 className="font-editorial text-lg leading-snug text-[#1C1B18]">
-                      {mem.activityTitle}
-                    </h3>
-
-                    <p className="text-sm text-[#6E6A63] leading-relaxed">
-                      “{mem.note}”
-                    </p>
-                  </div>
-
-                  <div className="pt-3 border-t border-[#E8E4DC] flex items-center justify-between text-xs text-[#6E6A63]">
-                    <span>
-                      {mem.where} · {mem.vibe}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteMemory(mem.id)}
-                      aria-label={`Delete memory "${mem.activityTitle}"`}
-                      className="min-h-[36px] min-w-[36px] -mr-1.5 rounded-lg flex items-center justify-center text-[#6E6A63] hover:text-[#D96B43] hover:bg-[#FAF8F5] transition-colors cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
+                    <div className="pt-3 border-t border-[#E8E4DC] flex items-center justify-between text-xs text-[#6E6A63]">
+                      <span>
+                        {mem.where} · {mem.vibe}
+                      </span>
+                      <motion.button
+                        type="button"
+                        onClick={() => onDeleteMemory(mem.id)}
+                        aria-label={`Delete memory "${mem.activityTitle}"`}
+                        whileTap={PIXEL_TAP}
+                        transition={PIXEL_SPRING}
+                        className="min-h-[36px] min-w-[36px] -mr-1.5 rounded-lg flex items-center justify-center text-[#6E6A63] hover:text-[#D96B43] hover:bg-[#FAF8F5] transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </motion.button>
+                    </div>
+                  </motion.article>
+                );
+              })}
+            </AnimatePresence>
           </div>
         )}
       </div>
@@ -238,22 +288,30 @@ export const ScrapbookView: React.FC<ScrapbookViewProps> = ({
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
-          {FIELD_STAMPS.map((stamp) => {
+          {FIELD_STAMPS.map((stamp, idx) => {
             const unlockedAt = progression.unlockedBadges[stamp.id];
             const isEarned = Boolean(unlockedAt);
             const Icon = STAMP_ICONS[stamp.id];
             const isSage = stamp.accent === 'sage';
 
             return (
-              <div
+              <motion.div
                 key={stamp.id}
                 data-earned={isEarned ? 'true' : 'false'}
-                className={`rounded-2xl p-4 flex flex-col items-center text-center justify-between gap-3 transition-all duration-200 ${
+                initial={{ opacity: 0, y: 12, scale: 0.96 }}
+                animate={{ opacity: isEarned ? 1 : 0.75, y: 0, scale: 1 }}
+                transition={{
+                  duration: 0.28,
+                  delay: getStaggerDelay(idx, 0.03, 0.36),
+                  ease: PIXEL_EASE,
+                }}
+                whileHover={isEarned ? { y: -3, rotate: -1.5, scale: 1.02 } : undefined}
+                className={`rounded-2xl p-4 flex flex-col items-center text-center justify-between gap-3 transition-colors duration-200 ${
                   isEarned
                     ? `bg-white border-2 ${
                         isSage ? 'border-[#2D4F3E]/55' : 'border-[#D96B43]/55'
                       } shadow-[0_2px_12px_rgba(28,27,24,0.04)]`
-                    : 'bg-[#FAF8F5]/70 border-2 border-dashed border-[#E8E4DC] opacity-75'
+                    : 'bg-[#FAF8F5]/70 border-2 border-dashed border-[#E8E4DC]'
                 }`}
               >
                 {/* Ink Stamp Ring */}
@@ -293,7 +351,7 @@ export const ScrapbookView: React.FC<ScrapbookViewProps> = ({
                 >
                   {isEarned && unlockedAt ? `Stamped · ${formatJournalDate(unlockedAt)}` : 'Unstamped'}
                 </span>
-              </div>
+              </motion.div>
             );
           })}
         </div>

@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Compass, Clock, BookOpen, CheckSquare } from 'lucide-react';
+import { PIXEL_EASE, PIXEL_HOVER, PIXEL_SPRING, PIXEL_TAP } from '../utils/motion';
 import { BrandMark } from './BrandMark';
 
 interface AuthLandingProps {
@@ -85,7 +87,12 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({
       </header>
 
       <main className="max-w-5xl w-full mx-auto my-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-        <div className="lg:col-span-7 space-y-6">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: PIXEL_EASE }}
+          className="lg:col-span-7 space-y-6"
+        >
           <p className="text-sm font-medium text-[#D96B43] tracking-wide">
             Field Journal &amp; Offline Companion
           </p>
@@ -100,16 +107,28 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 max-w-xl">
-            <div className="bg-white border border-[#E8E4DC] rounded-2xl p-4 shadow-[0_2px_10px_rgba(28,27,24,0.03)]">
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28, delay: 0.04, ease: PIXEL_EASE }}
+              whileHover={PIXEL_HOVER}
+              className="bg-white border border-[#E8E4DC] rounded-2xl p-4 shadow-[0_2px_10px_rgba(28,27,24,0.03)]"
+            >
               <Compass className="w-5 h-5 text-[#D96B43] mb-2" />
               <h2 className="font-editorial text-lg font-semibold text-[#1C1B18]">
                 Side Quest Roulette
               </h2>
               <p className="text-sm text-[#6E6A63] mt-1">
-                90+ screen-free ideas filtered by where you are and your mood.
+                105+ screen-free ideas filtered by setting, vibe, and time.
               </p>
-            </div>
-            <div className="bg-white border border-[#E8E4DC] rounded-2xl p-4 shadow-[0_2px_10px_rgba(28,27,24,0.03)]">
+            </motion.div>
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28, delay: 0.08, ease: PIXEL_EASE }}
+              whileHover={PIXEL_HOVER}
+              className="bg-white border border-[#E8E4DC] rounded-2xl p-4 shadow-[0_2px_10px_rgba(28,27,24,0.03)]"
+            >
               <Clock className="w-5 h-5 text-[#2D4F3E] mb-2" />
               <h2 className="font-editorial text-lg font-semibold text-[#1C1B18]">
                 Present Mode Timer
@@ -117,8 +136,14 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({
               <p className="text-sm text-[#6E6A63] mt-1">
                 Set a gentle focus window, step away, and log how it felt.
               </p>
-            </div>
-            <div className="bg-white border border-[#E8E4DC] rounded-2xl p-4 shadow-[0_2px_10px_rgba(28,27,24,0.03)]">
+            </motion.div>
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28, delay: 0.12, ease: PIXEL_EASE }}
+              whileHover={PIXEL_HOVER}
+              className="bg-white border border-[#E8E4DC] rounded-2xl p-4 shadow-[0_2px_10px_rgba(28,27,24,0.03)]"
+            >
               <BookOpen className="w-5 h-5 text-[#D96B43] mb-2" />
               <h2 className="font-editorial text-lg font-semibold text-[#1C1B18]">
                 Reclaimed Scrapbook
@@ -126,8 +151,14 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({
               <p className="text-sm text-[#6E6A63] mt-1">
                 Track offline hours, streaks, and tactile memory index cards.
               </p>
-            </div>
-            <div className="bg-white border border-[#E8E4DC] rounded-2xl p-4 shadow-[0_2px_10px_rgba(28,27,24,0.03)]">
+            </motion.div>
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28, delay: 0.16, ease: PIXEL_EASE }}
+              whileHover={PIXEL_HOVER}
+              className="bg-white border border-[#E8E4DC] rounded-2xl p-4 shadow-[0_2px_10px_rgba(28,27,24,0.03)]"
+            >
               <CheckSquare className="w-5 h-5 text-[#2D4F3E] mb-2" />
               <h2 className="font-editorial text-lg font-semibold text-[#1C1B18]">
                 IRL Bucket List
@@ -135,11 +166,16 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({
               <p className="text-sm text-[#6E6A63] mt-1">
                 Save skills and neighborhood adventures to check off later.
               </p>
-            </div>
+            </motion.div>
           </div>
-        </div>
+        </motion.div>
 
-        <div className="lg:col-span-5">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.06, ease: PIXEL_EASE }}
+          className="lg:col-span-5"
+        >
           <div className="bg-white border border-[#E8E4DC] rounded-2xl p-6 sm:p-8 shadow-[0_6px_28px_rgba(28,27,24,0.06)] space-y-5">
             <div className="space-y-1.5">
               <h2 className="font-editorial text-2xl font-semibold text-[#1C1B18]">
@@ -162,20 +198,26 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({
             )}
 
             <div className="space-y-3">
-              <button
+              <motion.button
                 type="button"
                 onClick={onDemoLogin}
-                className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#D96B43] hover:bg-[#c55d37] active:scale-[0.99] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-all duration-200 cursor-pointer"
+                whileHover={PIXEL_HOVER}
+                whileTap={PIXEL_TAP}
+                transition={PIXEL_SPRING}
+                className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#D96B43] hover:bg-[#c55d37] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors duration-200 cursor-pointer"
               >
                 <span>Try Demo Mode</span>
                 <ArrowRight className="w-4 h-4" />
-              </button>
+              </motion.button>
 
-              <button
+              <motion.button
                 type="button"
                 onClick={handleGoogleClick}
                 disabled={loading}
-                className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#FAF8F5] hover:bg-[#F3EFE8] border border-[#E8E4DC] text-[#1C1B18] font-medium text-sm flex items-center justify-center gap-2.5 transition-all duration-200 cursor-pointer disabled:opacity-60"
+                whileHover={loading ? undefined : PIXEL_HOVER}
+                whileTap={loading ? undefined : PIXEL_TAP}
+                transition={PIXEL_SPRING}
+                className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#FAF8F5] hover:bg-[#F3EFE8] border border-[#E8E4DC] text-[#1C1B18] font-medium text-sm flex items-center justify-center gap-2.5 transition-colors duration-200 cursor-pointer disabled:opacity-60"
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
                   <path
@@ -196,78 +238,92 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({
                   />
                 </svg>
                 <span>Sign in with Google</span>
-              </button>
+              </motion.button>
             </div>
 
             <div className="pt-2 border-t border-[#E8E4DC]">
-              <button
+              <motion.button
                 type="button"
                 onClick={() => {
                   setShowEmailForm((prev) => !prev);
                   setErrorMsg(null);
                 }}
+                whileTap={PIXEL_TAP}
+                transition={PIXEL_SPRING}
                 className="w-full min-h-[44px] text-sm font-medium text-[#6E6A63] hover:text-[#1C1B18] transition-colors cursor-pointer"
               >
                 {showEmailForm ? 'Hide email sign-in' : 'Use email & password instead'}
-              </button>
+              </motion.button>
 
-              {showEmailForm && (
-                <form onSubmit={handleEmailSubmit} className="mt-4 space-y-3">
-                  <div>
-                    <label
-                      htmlFor="auth-email"
-                      className="block text-xs font-medium text-[#6E6A63] mb-1"
-                    >
-                      Email address
-                    </label>
-                    <input
-                      id="auth-email"
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@example.com"
-                      className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E8E4DC] bg-[#FAF8F5] text-sm text-[#1C1B18] focus:outline-none focus:border-[#D96B43]"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="auth-password"
-                      className="block text-xs font-medium text-[#6E6A63] mb-1"
-                    >
-                      Password
-                    </label>
-                    <input
-                      id="auth-password"
-                      type="password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="At least 6 characters"
-                      className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E8E4DC] bg-[#FAF8F5] text-sm text-[#1C1B18] focus:outline-none focus:border-[#D96B43]"
-                      required
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#2D4F3E] hover:bg-[#233f31] text-white text-sm font-semibold transition-all duration-200 cursor-pointer disabled:opacity-60"
+              <AnimatePresence initial={false}>
+                {showEmailForm && (
+                  <motion.form
+                    onSubmit={handleEmailSubmit}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 4 }}
+                    transition={{ duration: 0.22, ease: PIXEL_EASE }}
+                    className="mt-4 space-y-3"
                   >
-                    {isSignUp ? 'Create Account' : 'Sign In'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsSignUp((prev) => !prev)}
-                    className="w-full text-xs text-[#6E6A63] hover:text-[#1C1B18] py-1 cursor-pointer"
-                  >
-                    {isSignUp
-                      ? 'Already have an account? Sign in'
-                      : 'New here? Create an email account'}
-                  </button>
-                </form>
-              )}
+                    <div>
+                      <label
+                        htmlFor="auth-email"
+                        className="block text-xs font-medium text-[#6E6A63] mb-1"
+                      >
+                        Email address
+                      </label>
+                      <input
+                        id="auth-email"
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="you@example.com"
+                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E8E4DC] bg-[#FAF8F5] text-sm text-[#1C1B18] focus:outline-none focus:border-[#D96B43]"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="auth-password"
+                        className="block text-xs font-medium text-[#6E6A63] mb-1"
+                      >
+                        Password
+                      </label>
+                      <input
+                        id="auth-password"
+                        type="password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="At least 6 characters"
+                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E8E4DC] bg-[#FAF8F5] text-sm text-[#1C1B18] focus:outline-none focus:border-[#D96B43]"
+                        required
+                      />
+                    </div>
+                    <motion.button
+                      type="submit"
+                      disabled={loading}
+                      whileHover={loading ? undefined : PIXEL_HOVER}
+                      whileTap={loading ? undefined : PIXEL_TAP}
+                      transition={PIXEL_SPRING}
+                      className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#2D4F3E] hover:bg-[#233f31] text-white text-sm font-semibold transition-colors duration-200 cursor-pointer disabled:opacity-60"
+                    >
+                      {isSignUp ? 'Create Account' : 'Sign In'}
+                    </motion.button>
+                    <button
+                      type="button"
+                      onClick={() => setIsSignUp((prev) => !prev)}
+                      className="w-full text-xs text-[#6E6A63] hover:text-[#1C1B18] py-1 cursor-pointer"
+                    >
+                      {isSignUp
+                        ? 'Already have an account? Sign in'
+                        : 'New here? Create an email account'}
+                    </button>
+                  </motion.form>
+                )}
+              </AnimatePresence>
             </div>
           </div>
-        </div>
+        </motion.div>
       </main>
 
       <footer className="max-w-5xl w-full mx-auto text-xs text-[#6E6A63] flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-[#E8E4DC]">

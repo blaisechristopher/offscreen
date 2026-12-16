@@ -1,6 +1,15 @@
 import React, { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Plus, Trash2 } from 'lucide-react';
 import type { BucketCategory, BucketItem } from '../types/offscreen';
+import {
+  getStaggerDelay,
+  PIXEL_EASE,
+  PIXEL_HOVER,
+  PIXEL_SPRING,
+  PIXEL_SPRING_SNAPPY,
+  PIXEL_TAP,
+} from '../utils/motion';
 import { formatJournalDate, validateBucketItemInput } from '../utils/offscreenLogic';
 
 interface BucketListViewProps {
@@ -28,6 +37,7 @@ export const BucketListView: React.FC<BucketListViewProps> = ({
   const [filterCategory, setFilterCategory] = useState<'All' | BucketCategory>('All');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [bouncingId, setBouncingId] = useState<string | null>(null);
 
   const filteredItems = useMemo(() => {
     if (filterCategory === 'All') return items;
@@ -42,6 +52,14 @@ export const BucketListView: React.FC<BucketListViewProps> = ({
     () => filteredItems.filter((item) => item.completed),
     [filteredItems],
   );
+
+  const handleCheckBounce = (item: BucketItem) => {
+    setBouncingId(item.id);
+    window.setTimeout(() => {
+      setBouncingId((curr) => (curr === item.id ? null : curr));
+      onCheckOffToMemory(item);
+    }, 170);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,14 +147,17 @@ export const BucketListView: React.FC<BucketListViewProps> = ({
             </p>
           )}
 
-          <button
+          <motion.button
             type="submit"
             disabled={submitting}
-            className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#D96B43] hover:bg-[#c55d37] active:scale-[0.98] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all duration-200 cursor-pointer disabled:opacity-60"
+            whileHover={submitting ? undefined : PIXEL_HOVER}
+            whileTap={submitting ? undefined : PIXEL_TAP}
+            transition={PIXEL_SPRING}
+            className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#D96B43] hover:bg-[#c55d37] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors duration-200 cursor-pointer disabled:opacity-60"
           >
             <Plus className="w-4 h-4" />
             <span>{submitting ? 'Adding...' : 'Add to Bucket List'}</span>
-          </button>
+          </motion.button>
         </form>
 
         {/* Checklist Area */}
@@ -145,80 +166,137 @@ export const BucketListView: React.FC<BucketListViewProps> = ({
             {(['All', ...CATEGORIES] as const).map((cat) => {
               const active = filterCategory === cat;
               return (
-                <button
+                <motion.button
                   key={cat}
                   type="button"
                   aria-pressed={active}
                   onClick={() => setFilterCategory(cat)}
-                  className={`min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all duration-200 cursor-pointer ${
+                  whileHover={PIXEL_HOVER}
+                  whileTap={PIXEL_TAP}
+                  transition={PIXEL_SPRING}
+                  className={`relative min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-colors duration-200 cursor-pointer ${
                     active
-                      ? 'bg-[#1C1B18] text-[#FAF8F5]'
+                      ? 'text-[#FAF8F5]'
                       : 'bg-white text-[#6E6A63] hover:text-[#1C1B18] border border-[#E8E4DC]'
                   }`}
                 >
-                  {cat}
-                </button>
+                  {active && (
+                    <motion.span
+                      layoutId="bucket-filter-pill"
+                      transition={PIXEL_SPRING}
+                      className="absolute inset-0 rounded-xl bg-[#1C1B18]"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="relative z-10">{cat}</span>
+                </motion.button>
               );
             })}
           </div>
 
-          <div className="bg-white border border-[#E8E4DC] rounded-2xl shadow-[0_2px_12px_rgba(28,27,24,0.04)] divide-y divide-[#E8E4DC]">
+          <div className="bg-white border border-[#E8E4DC] rounded-2xl shadow-[0_2px_12px_rgba(28,27,24,0.04)] divide-y divide-[#E8E4DC] overflow-hidden">
             {activeItems.length === 0 && completedItems.length === 0 ? (
               <div className="p-8 text-center text-sm text-[#6E6A63]">
                 No bucket list goals in this category yet. Add your first one on the left!
               </div>
             ) : (
-              <>
-                {activeItems.map((item) => (
-                  <div
-                    key={item.id}
-                    className="p-4 sm:p-5 flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                      <button
-                        type="button"
-                        onClick={() => onCheckOffToMemory(item)}
-                        aria-label={`Complete "${item.title}" and log memory`}
-                        className="mt-0.5 min-h-[44px] min-w-[44px] -ml-2 rounded-xl flex items-center justify-center group cursor-pointer shrink-0"
-                      >
-                        <span className="w-6 h-6 rounded-lg border-2 border-[#D96B43] group-hover:bg-[#D96B43]/15 flex items-center justify-center transition-colors">
-                          <Check className="w-3.5 h-3.5 text-[#D96B43] opacity-0 group-hover:opacity-100 transition-opacity" />
-                        </span>
-                      </button>
-
-                      <div className="min-w-0 space-y-1 py-1">
-                        <p className="text-sm sm:text-base font-medium text-[#1C1B18] leading-snug">
-                          {item.title}
-                        </p>
-                        <p className="text-xs text-[#6E6A63]">
-                          {item.category} · Tap box to log memory
-                        </p>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => onDeleteItem(item.id)}
-                      aria-label={`Delete bucket list item "${item.title}"`}
-                      className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-[#6E6A63] hover:text-[#D96B43] hover:bg-[#FAF8F5] transition-colors cursor-pointer shrink-0"
+              <AnimatePresence initial={false}>
+                {activeItems.map((item, idx) => {
+                  const isBouncing = bouncingId === item.id;
+                  return (
+                    <motion.div
+                      key={item.id}
+                      layout
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, x: 20, height: 0, overflow: 'hidden' }}
+                      transition={{
+                        duration: 0.26,
+                        delay: getStaggerDelay(idx, 0.03, 0.36),
+                        ease: PIXEL_EASE,
+                      }}
+                      className="p-4 sm:p-5 flex items-center justify-between gap-3"
                     >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                ))}
+                      <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                        <motion.button
+                          type="button"
+                          onClick={() => handleCheckBounce(item)}
+                          aria-label={`Complete "${item.title}" and log memory`}
+                          whileTap={{ scale: 0.9 }}
+                          transition={PIXEL_SPRING_SNAPPY}
+                          className="mt-0.5 min-h-[44px] min-w-[44px] -ml-2 rounded-xl flex items-center justify-center group cursor-pointer shrink-0"
+                        >
+                          <motion.span
+                            animate={
+                              isBouncing
+                                ? { scale: [1, 1.28, 0.94, 1] }
+                                : { scale: 1 }
+                            }
+                            transition={{ duration: 0.22, ease: PIXEL_EASE }}
+                            className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-colors ${
+                              isBouncing
+                                ? 'border-[#2D4F3E] bg-[#2D4F3E]'
+                                : 'border-[#D96B43] group-hover:bg-[#D96B43]/15'
+                            }`}
+                          >
+                            <Check
+                              className={`w-3.5 h-3.5 transition-opacity ${
+                                isBouncing
+                                  ? 'text-white opacity-100'
+                                  : 'text-[#D96B43] opacity-0 group-hover:opacity-100'
+                              }`}
+                            />
+                          </motion.span>
+                        </motion.button>
 
-                {completedItems.map((item) => (
-                  <div
+                        <div className="min-w-0 space-y-1 py-1">
+                          <p className="text-sm sm:text-base font-medium text-[#1C1B18] leading-snug">
+                            {item.title}
+                          </p>
+                          <p className="text-xs text-[#6E6A63]">
+                            {item.category} · Tap box to log memory
+                          </p>
+                        </div>
+                      </div>
+
+                      <motion.button
+                        type="button"
+                        onClick={() => onDeleteItem(item.id)}
+                        aria-label={`Delete bucket list item "${item.title}"`}
+                        whileTap={PIXEL_TAP}
+                        transition={PIXEL_SPRING}
+                        className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-[#6E6A63] hover:text-[#D96B43] hover:bg-[#FAF8F5] transition-colors cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </motion.button>
+                    </motion.div>
+                  );
+                })}
+
+                {completedItems.map((item, idx) => (
+                  <motion.div
                     key={item.id}
+                    layout
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, x: 20, height: 0, overflow: 'hidden' }}
+                    transition={{
+                      duration: 0.26,
+                      delay: getStaggerDelay(activeItems.length + idx, 0.03, 0.36),
+                      ease: PIXEL_EASE,
+                    }}
                     className="p-4 sm:p-5 flex items-center justify-between gap-3 bg-[#FAF8F5]/60"
                   >
                     <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                      <div
+                      <motion.div
+                        initial={{ scale: 0.65 }}
+                        animate={{ scale: 1 }}
+                        transition={PIXEL_SPRING_SNAPPY}
                         className="mt-2.5 ml-0.5 w-6 h-6 rounded-lg bg-[#2D4F3E] text-white flex items-center justify-center shrink-0"
                         aria-label="Completed"
                       >
                         <Check className="w-3.5 h-3.5" />
-                      </div>
+                      </motion.div>
                       <div className="min-w-0 space-y-1 py-1">
                         <p className="text-sm sm:text-base font-medium text-[#6E6A63] line-through leading-snug">
                           {item.title}
@@ -230,17 +308,19 @@ export const BucketListView: React.FC<BucketListViewProps> = ({
                       </div>
                     </div>
 
-                    <button
+                    <motion.button
                       type="button"
                       onClick={() => onDeleteItem(item.id)}
                       aria-label={`Delete completed bucket list item "${item.title}"`}
+                      whileTap={PIXEL_TAP}
+                      transition={PIXEL_SPRING}
                       className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-[#6E6A63] hover:text-[#D96B43] hover:bg-white transition-colors cursor-pointer shrink-0"
                     >
                       <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
+                    </motion.button>
+                  </motion.div>
                 ))}
-              </>
+              </AnimatePresence>
             )}
           </div>
         </div>

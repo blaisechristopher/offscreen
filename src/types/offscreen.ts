@@ -5,6 +5,7 @@ export type WhereFilter = 'Anywhere' | WhereLocation;
 
 export type VibeCategory = 'Creative' | 'Outdoors' | 'Social' | 'Cozy Solo' | 'Active';
 export type VibeFilter = 'All' | VibeCategory;
+export type TimeFilter = 'All' | 'very-quick' | 'quick' | 'standard' | 'deep-dive';
 
 export type BucketCategory = 'Skill to Learn' | 'Book & Media' | 'Neighborhood' | 'Hangout';
 
@@ -104,7 +105,7 @@ export interface XpBreakdown {
 }
 
 export interface QuestEffortMeta {
-  tierLabel: 'Quick' | 'Standard' | 'Deep Dive';
+  tierLabel: 'Very Quick' | 'Quick' | 'Standard' | 'Deep Dive';
   durationLabel: string;
   xpReward: number;
 }

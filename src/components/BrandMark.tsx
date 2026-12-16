@@ -1,4 +1,6 @@
 import React from 'react';
+import { motion } from 'framer-motion';
+import { PIXEL_SPRING } from '../utils/motion';
 
 interface BrandMarkProps {
   size?: number;
@@ -7,13 +9,16 @@ interface BrandMarkProps {
 
 export const BrandMark: React.FC<BrandMarkProps> = ({ size = 32, className = '' }) => {
   return (
-    <svg
+    <motion.svg
       width={size}
       height={size}
       viewBox="0 0 64 64"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
+      whileHover={{ rotate: 22, scale: 1.04 }}
+      whileTap={{ rotate: -10, scale: 0.94 }}
+      transition={PIXEL_SPRING}
       className={className}
     >
       <rect width="64" height="64" rx="16" fill="#D96B43" />
@@ -25,6 +30,6 @@ export const BrandMark: React.FC<BrandMarkProps> = ({ size = 32, className = '' 
         strokeLinecap="round"
       />
       <circle cx="32" cy="32" r="3.5" fill="#FAF8F5" />
-    </svg>
+    </motion.svg>
   );
 };

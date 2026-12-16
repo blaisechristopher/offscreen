@@ -76,7 +76,12 @@ test('calculateSessionXp computes time XP, 50 XP bonus, and 1.25x streak multipl
   assert.equal(streak20.totalXp, 88); // Math.round(70 * 1.25)
 });
 
-test('getQuestEffortMeta classifies Quick, Standard, and Deep Dive', () => {
+test('getQuestEffortMeta classifies Very Quick, Quick, Standard, and Deep Dive', () => {
+  assert.deepEqual(getQuestEffortMeta(5), {
+    tierLabel: 'Very Quick',
+    durationLabel: '5m',
+    xpReward: 60,
+  });
   assert.deepEqual(getQuestEffortMeta(20), {
     tierLabel: 'Quick',
     durationLabel: '20m',
@@ -92,6 +97,23 @@ test('getQuestEffortMeta classifies Quick, Standard, and Deep Dive', () => {
     durationLabel: '1h',
     xpReward: 110,
   });
+});
+
+test('filterActivities filters cleanly across all time buckets', () => {
+  const veryQuick = filterActivities(BUILT_IN_ACTIVITIES, 'Anywhere', 'All', 'very-quick');
+  const quick = filterActivities(BUILT_IN_ACTIVITIES, 'Anywhere', 'All', 'quick');
+  const standard = filterActivities(BUILT_IN_ACTIVITIES, 'Anywhere', 'All', 'standard');
+  const deepDive = filterActivities(BUILT_IN_ACTIVITIES, 'Anywhere', 'All', 'deep-dive');
+
+  assert.ok(veryQuick.length >= 15);
+  assert.ok(veryQuick.every((a) => a.durationMinutes <= 10));
+  assert.ok(quick.every((a) => a.durationMinutes > 10 && a.durationMinutes <= 25));
+  assert.ok(standard.every((a) => a.durationMinutes > 25 && a.durationMinutes < 60));
+  assert.ok(deepDive.every((a) => a.durationMinutes >= 60));
+  assert.equal(
+    veryQuick.length + quick.length + standard.length + deepDive.length,
+    BUILT_IN_ACTIVITIES.length,
+  );
 });
 
 test('FIELD_RANKS has 8 ranks and getRankProgress resolves transitions accurately', () => {

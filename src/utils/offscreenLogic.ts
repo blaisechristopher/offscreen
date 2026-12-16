@@ -9,6 +9,7 @@ import type {
   ProgressionState,
   QuestEffortMeta,
   RankDefinition,
+  TimeFilter,
   VibeCategory,
   VibeFilter,
   WhereFilter,
@@ -16,15 +17,32 @@ import type {
   XpBreakdown,
 } from '../types/offscreen';
 
+export function matchesTimeFilter(durationMinutes: number, timeFilter: TimeFilter): boolean {
+  switch (timeFilter) {
+    case 'All':
+      return true;
+    case 'very-quick':
+      return durationMinutes <= 10;
+    case 'quick':
+      return durationMinutes > 10 && durationMinutes <= 25;
+    case 'standard':
+      return durationMinutes > 25 && durationMinutes < 60;
+    case 'deep-dive':
+      return durationMinutes >= 60;
+  }
+}
+
 export function filterActivities(
   activities: Activity[],
   where: WhereFilter,
   vibe: VibeFilter,
+  timeFilter: TimeFilter = 'All',
 ): Activity[] {
   return activities.filter((item) => {
     const matchesWhere = where === 'Anywhere' || item.where === where;
     const matchesVibe = vibe === 'All' || item.vibe === vibe;
-    return matchesWhere && matchesVibe;
+    const matchesTime = matchesTimeFilter(item.durationMinutes, timeFilter);
+    return matchesWhere && matchesVibe && matchesTime;
   });
 }
 
@@ -34,8 +52,9 @@ export function pickRandomQuest(
   vibe: VibeFilter,
   excludeId?: string | null,
   randomFn: () => number = Math.random,
+  timeFilter: TimeFilter = 'All',
 ): Activity | null {
-  const matching = filterActivities(activities, where, vibe);
+  const matching = filterActivities(activities, where, vibe, timeFilter);
   if (matching.length === 0) {
     return null;
   }
@@ -139,7 +158,7 @@ export function getQuestEffortMeta(durationMinutes: number): QuestEffortMeta {
   const safe = Math.max(5, Math.round(durationMinutes));
   const xpReward = Math.ceil(safe / 10) * 10 + 50;
   const tierLabel: QuestEffortMeta['tierLabel'] =
-    safe < 30 ? 'Quick' : safe < 60 ? 'Standard' : 'Deep Dive';
+    safe <= 10 ? 'Very Quick' : safe < 30 ? 'Quick' : safe < 60 ? 'Standard' : 'Deep Dive';
 
   return {
     tierLabel,

@@ -792,6 +792,115 @@ export const BUILT_IN_ACTIVITIES: Activity[] = [
     vibe: 'Cozy Solo',
     durationMinutes: 30,
   },
+
+  // ============================================================================
+  // VERY QUICK (5–10 MIN) QUESTS — 1 PER WHERE × VIBE COMBINATION (15)
+  // ============================================================================
+  {
+    id: 'act-vq-hc',
+    title: 'Draw a 60-second doodle of the nearest mug, shoe, or lamp using your non-dominant hand',
+    where: 'At Home',
+    vibe: 'Creative',
+    durationMinutes: 5,
+  },
+  {
+    id: 'act-vq-ho',
+    title: 'Step onto a porch, balcony, or open window and watch clouds drift for 5 quiet minutes',
+    where: 'At Home',
+    vibe: 'Outdoors',
+    durationMinutes: 5,
+  },
+  {
+    id: 'act-vq-hs',
+    title: 'Write a quick three-line thank-you or funny sticky note and leave it for someone at home',
+    where: 'At Home',
+    vibe: 'Social',
+    durationMinutes: 10,
+  },
+  {
+    id: 'act-vq-hcs',
+    title: 'Brew a cup of tea or pour cold water, sit away from screens, and savor it slowly',
+    where: 'At Home',
+    vibe: 'Cozy Solo',
+    durationMinutes: 10,
+  },
+  {
+    id: 'act-vq-ha',
+    title: 'Do a crisp 7-minute wall-sit, plank, and shoulder-opener reset between tasks',
+    where: 'At Home',
+    vibe: 'Active',
+    durationMinutes: 8,
+  },
+  {
+    id: 'act-vq-wc',
+    title: 'Walk down your block and find 3 interesting textures—bark, brick, or leaves—to sketch from memory',
+    where: 'Walk / Bike',
+    vibe: 'Creative',
+    durationMinutes: 10,
+  },
+  {
+    id: 'act-vq-wo',
+    title: 'Take a brisk 10-minute lap around the block just to spot birds, wind, and sky colors',
+    where: 'Walk / Bike',
+    vibe: 'Outdoors',
+    durationMinutes: 10,
+  },
+  {
+    id: 'act-vq-ws',
+    title: 'Walk to a neighbor’s porch or sidewalk with a friend for a quick catch-up loop',
+    where: 'Walk / Bike',
+    vibe: 'Social',
+    durationMinutes: 10,
+  },
+  {
+    id: 'act-vq-wcs',
+    title: 'Sit on a park bench or front step for 8 minutes and count 5 distinct neighborhood sounds',
+    where: 'Walk / Bike',
+    vibe: 'Cozy Solo',
+    durationMinutes: 8,
+  },
+  {
+    id: 'act-vq-wa',
+    title: 'Sprint or fast-walk to the end of your street and back twice to wake up your legs',
+    where: 'Walk / Bike',
+    vibe: 'Active',
+    durationMinutes: 8,
+  },
+  {
+    id: 'act-vq-fc',
+    title: 'Play a 5-minute Exquisite Corpse folding drawing game on one strip of scrap paper',
+    where: 'With Friends',
+    vibe: 'Creative',
+    durationMinutes: 8,
+  },
+  {
+    id: 'act-vq-fo',
+    title: 'Step outside together for a 10-minute sunset check and pick the best cloud shape',
+    where: 'With Friends',
+    vibe: 'Outdoors',
+    durationMinutes: 10,
+  },
+  {
+    id: 'act-vq-fs',
+    title: 'Play two rapid rounds of Rock-Paper-Scissors tournament or thumb wrestling',
+    where: 'With Friends',
+    vibe: 'Social',
+    durationMinutes: 5,
+  },
+  {
+    id: 'act-vq-fcs',
+    title: 'Share a quiet 10-minute snack break around the kitchen table with phones in another room',
+    where: 'With Friends',
+    vibe: 'Cozy Solo',
+    durationMinutes: 10,
+  },
+  {
+    id: 'act-vq-fa',
+    title: 'See how many consecutive passes you can keep a paper ball or hacky sack off the floor',
+    where: 'With Friends',
+    vibe: 'Active',
+    durationMinutes: 10,
+  },
 ];
 
 function daysAgoIso(daysAgo: number, hour = 17): string {
