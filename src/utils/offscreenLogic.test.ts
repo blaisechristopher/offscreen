@@ -19,11 +19,19 @@ import {
 } from './offscreenLogic';
 import type { MemoryEntry, VibeCategory, WhereLocation } from '../types/offscreen';
 
-test('BUILT_IN_ACTIVITIES has 80+ unique activities balanced across all 15 Where x Vibe combos', () => {
-  assert.ok(BUILT_IN_ACTIVITIES.length >= 80, `Expected >= 80, got ${BUILT_IN_ACTIVITIES.length}`);
+test('BUILT_IN_ACTIVITIES has 200+ unique activities with no car references and balanced Where x Vibe combos', () => {
+  assert.ok(BUILT_IN_ACTIVITIES.length >= 200, `Expected >= 200, got ${BUILT_IN_ACTIVITIES.length}`);
+
+  const ids = new Set(BUILT_IN_ACTIVITIES.map((a) => a.id));
+  assert.equal(ids.size, BUILT_IN_ACTIVITIES.length);
 
   const titles = new Set(BUILT_IN_ACTIVITIES.map((a) => a.title.toLowerCase()));
   assert.equal(titles.size, BUILT_IN_ACTIVITIES.length);
+
+  const carPattern = /\b(car|cars|drive|driving|driver|traffic)\b/i;
+  for (const a of BUILT_IN_ACTIVITIES) {
+    assert.equal(carPattern.test(a.title), false, `Found car reference in "${a.title}"`);
+  }
 
   const wheres: WhereLocation[] = ['At Home', 'Walk / Bike', 'With Friends'];
   const vibes: VibeCategory[] = ['Creative', 'Outdoors', 'Social', 'Cozy Solo', 'Active'];
@@ -31,7 +39,7 @@ test('BUILT_IN_ACTIVITIES has 80+ unique activities balanced across all 15 Where
   for (const w of wheres) {
     for (const v of vibes) {
       const count = filterActivities(BUILT_IN_ACTIVITIES, w, v).length;
-      assert.ok(count >= 5, `Expected >= 5 activities for ${w} / ${v}, got ${count}`);
+      assert.ok(count >= 12, `Expected >= 12 activities for ${w} / ${v}, got ${count}`);
     }
   }
 });

@@ -1,8 +1,14 @@
-import React from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import React, { useEffect, useRef } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Play, Pause, CheckCircle2, RotateCcw, Compass } from 'lucide-react';
 import type { Activity } from '../types/offscreen';
-import { PIXEL_EASE, PIXEL_HOVER, PIXEL_SPRING, PIXEL_TAP } from '../utils/motion';
+import {
+  buildWavyArcPath,
+  PIXEL_EASE,
+  PIXEL_HOVER,
+  PIXEL_SPRING,
+  PIXEL_TAP,
+} from '../utils/motion';
 import { formatClockSeconds } from '../utils/offscreenLogic';
 
 export type TimerPresetMinutes = 20 | 45 | 60 | 120 | null; // null = Open-Ended
@@ -46,6 +52,7 @@ export const PresentTimer: React.FC<PresentTimerProps> = ({
   onCompleteSession,
   onPickQuestFromRoulette,
 }) => {
+  const shouldReduceMotion = useReducedMotion();
   const targetSeconds = goalMinutes ? goalMinutes * 60 : null;
   const remainingSeconds = targetSeconds !== null ? Math.max(0, targetSeconds - elapsedSeconds) : elapsedSeconds;
   const displayTime = formatClockSeconds(remainingSeconds);
@@ -53,11 +60,109 @@ export const PresentTimer: React.FC<PresentTimerProps> = ({
     targetSeconds && targetSeconds > 0
       ? Math.min(1, elapsedSeconds / targetSeconds)
       : Math.min(1, (elapsedSeconds % 3600) / 3600);
+  const visualTargetProgress = hasStarted ? Math.max(0.08, progressRatio) : progressRatio;
 
   const radius = 92;
-  const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference * (1 - progressRatio);
   const isGoalReached = targetSeconds !== null && elapsedSeconds >= targetSeconds;
+
+  const wavePathRef = useRef<SVGPathElement | null>(null);
+  const animStateRef = useRef({
+    progress: visualTargetProgress,
+    amplitude: isRunning ? 3.5 : 0,
+    phase: 0,
+    lastTime: 0,
+  });
+  const targetsRef = useRef({
+    progress: visualTargetProgress,
+    isRunning,
+    reduceMotion: Boolean(shouldReduceMotion),
+  });
+
+  targetsRef.current = {
+    progress: visualTargetProgress,
+    isRunning,
+    reduceMotion: Boolean(shouldReduceMotion),
+  };
+
+  useEffect(() => {
+    const pathEl = wavePathRef.current;
+    if (!pathEl) return;
+
+    if (shouldReduceMotion) {
+      const staticAmp = isRunning ? 2.5 : 0;
+      pathEl.setAttribute(
+        'd',
+        buildWavyArcPath({
+          cx: 106,
+          cy: 106,
+          radius,
+          progress: visualTargetProgress,
+          amplitude: staticAmp,
+          phase: 0,
+          waves: 18,
+        }),
+      );
+      return;
+    }
+
+    let rafId = 0;
+    let active = true;
+
+    const tick = (now: number) => {
+      if (!active) return;
+      const state = animStateRef.current;
+      const targets = targetsRef.current;
+      const dt = state.lastTime ? Math.min(0.05, (now - state.lastTime) / 1000) : 0.016;
+      state.lastTime = now;
+
+      const targetAmp = targets.isRunning ? 3.5 : 0;
+      const ampEase = 1 - Math.exp(-11 * dt);
+      const progEase = 1 - Math.exp((targets.progress === 0 ? -14 : -9) * dt);
+
+      state.amplitude += (targetAmp - state.amplitude) * ampEase;
+      state.progress += (targets.progress - state.progress) * progEase;
+
+      if (Math.abs(targetAmp - state.amplitude) < 0.02) {
+        state.amplitude = targetAmp;
+      }
+      if (Math.abs(targets.progress - state.progress) < 0.002) {
+        state.progress = targets.progress;
+      }
+
+      if (targets.isRunning || state.amplitude > 0.08) {
+        state.phase = (state.phase + dt * 4.2) % (Math.PI * 200);
+      }
+
+      const d = buildWavyArcPath({
+        cx: 106,
+        cy: 106,
+        radius,
+        progress: state.progress,
+        amplitude: state.amplitude,
+        phase: state.phase,
+        waves: 18,
+      });
+      pathEl.setAttribute('d', d);
+
+      const settled =
+        !targets.isRunning &&
+        state.amplitude === 0 &&
+        state.progress === targets.progress;
+
+      if (!settled) {
+        rafId = window.requestAnimationFrame(tick);
+      } else {
+        state.lastTime = 0;
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      active = false;
+      window.cancelAnimationFrame(rafId);
+      animStateRef.current.lastTime = 0;
+    };
+  }, [isRunning, visualTargetProgress, shouldReduceMotion, radius]);
 
   return (
     <section aria-labelledby="timer-heading" className="space-y-8">
@@ -234,18 +339,15 @@ export const PresentTimer: React.FC<PresentTimerProps> = ({
                 stroke="#E8E4DC"
                 strokeWidth="8"
               />
-              <motion.circle
-                cx="106"
-                cy="106"
-                r={radius}
+              <path
+                ref={wavePathRef}
+                data-testid="timer-progress-path"
                 fill="none"
                 stroke={isGoalReached ? '#2D4F3E' : '#D96B43'}
                 strokeWidth="8"
                 strokeLinecap="round"
-                strokeDasharray={circumference}
-                initial={false}
-                animate={{ strokeDashoffset }}
-                transition={{ duration: 0.45, ease: PIXEL_EASE }}
+                strokeLinejoin="round"
+                className="transition-colors duration-300"
               />
             </svg>
             <div className="absolute inset-0 z-10 flex flex-col items-center justify-center">

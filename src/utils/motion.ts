@@ -34,3 +34,47 @@ export function getStaggerDelay(index: number, stepSeconds = 0.03, maxSeconds = 
   if (index <= 0) return 0;
   return Math.min(index * stepSeconds, maxSeconds);
 }
+
+export interface WavyArcOptions {
+  cx: number;
+  cy: number;
+  radius: number;
+  progress: number;
+  amplitude?: number;
+  phase?: number;
+  waves?: number;
+}
+
+export function buildWavyArcPath({
+  cx,
+  cy,
+  radius,
+  progress,
+  amplitude = 3.5,
+  phase = 0,
+  waves = 18,
+}: WavyArcOptions): string {
+  const clamped = Math.min(1, Math.max(0, progress));
+  if (clamped <= 0.0005) {
+    return '';
+  }
+
+  const sweep = clamped * Math.PI * 2;
+  const steps = Math.max(16, Math.ceil(220 * clamped));
+  const parts: string[] = [];
+
+  for (let i = 0; i <= steps; i += 1) {
+    const theta = (i / steps) * sweep;
+    const waveOffset = amplitude !== 0 ? amplitude * Math.sin(waves * theta - phase) : 0;
+    const r = radius + waveOffset;
+    const x = cx + r * Math.cos(theta);
+    const y = cy + r * Math.sin(theta);
+    parts.push(`${i === 0 ? 'M' : 'L'} ${x.toFixed(2)} ${y.toFixed(2)}`);
+  }
+
+  if (clamped >= 0.9995) {
+    parts.push('Z');
+  }
+
+  return parts.join(' ');
+}
