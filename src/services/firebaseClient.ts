@@ -40,6 +40,16 @@ import type {
 } from '../types/offscreen';
 import { deriveInitialProgression } from '../utils/offscreenLogic';
 
+function normalizeWhereLocation(val: unknown): WhereLocation {
+  if (val === 'Walk / Bike' || val === 'Outside') {
+    return 'Outside';
+  }
+  if (val === 'With Friends') {
+    return 'With Friends';
+  }
+  return 'At Home';
+}
+
 /**
  * ============================================================================
  * FIREBASE CONFIGURATION
@@ -148,8 +158,16 @@ export function loadDemoData(): {
   bucketList: BucketItem[];
   progression: ProgressionState;
 } {
-  const customActivities = readStorage<Activity[]>(STORAGE_KEYS.activities, []);
-  const memories = readStorage<MemoryEntry[]>(STORAGE_KEYS.memories, DEMO_INITIAL_MEMORIES);
+  const customActivities = readStorage<Activity[]>(STORAGE_KEYS.activities, []).map((a) => ({
+    ...a,
+    where: normalizeWhereLocation(a.where),
+  }));
+  const memories = readStorage<MemoryEntry[]>(STORAGE_KEYS.memories, DEMO_INITIAL_MEMORIES).map(
+    (m) => ({
+      ...m,
+      where: normalizeWhereLocation(m.where),
+    }),
+  );
   const bucketList = readStorage<BucketItem[]>(STORAGE_KEYS.bucketList, DEMO_INITIAL_BUCKET_LIST);
   const fallbackProgression = deriveInitialProgression(memories, bucketList, customActivities);
   const progression = readStorage<ProgressionState>(STORAGE_KEYS.progression, fallbackProgression);
@@ -272,7 +290,7 @@ export function subscribeToUserCollections(
         return {
           id: d.id,
           title: String(data.title ?? ''),
-          where: (data.where as WhereLocation) || 'At Home',
+          where: normalizeWhereLocation(data.where),
           vibe: (data.vibe as VibeCategory) || 'Creative',
           durationMinutes: Number(data.durationMinutes ?? 30),
           isCustom: true,
@@ -292,7 +310,7 @@ export function subscribeToUserCollections(
         return {
           id: d.id,
           activityTitle: String(data.activityTitle ?? ''),
-          where: (data.where as WhereLocation) || 'At Home',
+          where: normalizeWhereLocation(data.where),
           vibe: (data.vibe as VibeCategory) || 'Creative',
           durationMinutes: Number(data.durationMinutes ?? 20),
           mood: (data.mood as MoodId) || 'calm',

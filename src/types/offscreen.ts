@@ -1,6 +1,6 @@
 export type AppTab = 'quest' | 'timer' | 'scrapbook' | 'bucket';
 
-export type WhereLocation = 'At Home' | 'Walk / Bike' | 'With Friends';
+export type WhereLocation = 'At Home' | 'Outside' | 'With Friends';
 export type WhereFilter = 'Anywhere' | WhereLocation;
 
 export type VibeCategory = 'Creative' | 'Outdoors' | 'Social' | 'Cozy Solo' | 'Active';

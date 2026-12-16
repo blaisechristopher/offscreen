@@ -17,7 +17,7 @@ interface AddIdeaModalProps {
   }) => Promise<void>;
 }
 
-const WHERE_CHOICES: WhereLocation[] = ['At Home', 'Walk / Bike', 'With Friends'];
+const WHERE_CHOICES: WhereLocation[] = ['At Home', 'Outside', 'With Friends'];
 const VIBE_CHOICES: VibeCategory[] = ['Creative', 'Outdoors', 'Social', 'Cozy Solo', 'Active'];
 
 export const AddIdeaModal: React.FC<AddIdeaModalProps> = ({ isOpen, onClose, onAdd }) => {

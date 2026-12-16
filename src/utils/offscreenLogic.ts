@@ -231,7 +231,7 @@ export function evaluateUnlockedBadges(params: {
 
   const creativeCount = memories.filter((m) => m.vibe === 'Creative').length;
   const freshAirCount = memories.filter(
-    (m) => m.vibe === 'Outdoors' || m.where === 'Walk / Bike',
+    (m) => m.vibe === 'Outdoors' || m.where === 'Outside' || (m.where as string) === 'Walk / Bike',
   ).length;
   const socialCount = memories.filter(
     (m) => m.where === 'With Friends' || m.vibe === 'Social',

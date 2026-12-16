@@ -19,8 +19,8 @@ import {
 } from './offscreenLogic';
 import type { MemoryEntry, VibeCategory, WhereLocation } from '../types/offscreen';
 
-test('BUILT_IN_ACTIVITIES has 200+ unique activities with no car references and balanced Where x Vibe combos', () => {
-  assert.ok(BUILT_IN_ACTIVITIES.length >= 200, `Expected >= 200, got ${BUILT_IN_ACTIVITIES.length}`);
+test('BUILT_IN_ACTIVITIES has 250 unique activities with no car references and balanced Where x Vibe combos', () => {
+  assert.ok(BUILT_IN_ACTIVITIES.length >= 250, `Expected >= 250, got ${BUILT_IN_ACTIVITIES.length}`);
 
   const ids = new Set(BUILT_IN_ACTIVITIES.map((a) => a.id));
   assert.equal(ids.size, BUILT_IN_ACTIVITIES.length);
@@ -33,13 +33,13 @@ test('BUILT_IN_ACTIVITIES has 200+ unique activities with no car references and 
     assert.equal(carPattern.test(a.title), false, `Found car reference in "${a.title}"`);
   }
 
-  const wheres: WhereLocation[] = ['At Home', 'Walk / Bike', 'With Friends'];
+  const wheres: WhereLocation[] = ['At Home', 'Outside', 'With Friends'];
   const vibes: VibeCategory[] = ['Creative', 'Outdoors', 'Social', 'Cozy Solo', 'Active'];
 
   for (const w of wheres) {
     for (const v of vibes) {
       const count = filterActivities(BUILT_IN_ACTIVITIES, w, v).length;
-      assert.ok(count >= 12, `Expected >= 12 activities for ${w} / ${v}, got ${count}`);
+      assert.ok(count >= 15, `Expected >= 15 activities for ${w} / ${v}, got ${count}`);
     }
   }
 });
@@ -152,7 +152,7 @@ test('FIELD_STAMPS has 12 stamps and evaluateUnlockedBadges unlocks correctly', 
     {
       id: 'm2',
       activityTitle: 'Walk outside',
-      where: 'Walk / Bike',
+      where: 'Outside',
       vibe: 'Outdoors',
       durationMinutes: 30,
       mood: 'calm',

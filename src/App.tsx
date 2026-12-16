@@ -75,7 +75,7 @@ function mapBucketCategoryToQuestMeta(category: BucketCategory): {
     case 'Book & Media':
       return { where: 'At Home', vibe: 'Cozy Solo' };
     case 'Neighborhood':
-      return { where: 'Walk / Bike', vibe: 'Outdoors' };
+      return { where: 'Outside', vibe: 'Outdoors' };
     case 'Hangout':
       return { where: 'With Friends', vibe: 'Social' };
   }

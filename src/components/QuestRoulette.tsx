@@ -26,7 +26,7 @@ interface QuestRouletteProps {
   onOpenAddIdea: () => void;
 }
 
-const WHERE_OPTIONS: WhereFilter[] = ['Anywhere', 'At Home', 'Walk / Bike', 'With Friends'];
+const WHERE_OPTIONS: WhereFilter[] = ['Anywhere', 'At Home', 'Outside', 'With Friends'];
 const VIBE_OPTIONS: VibeFilter[] = ['All', 'Creative', 'Outdoors', 'Social', 'Cozy Solo', 'Active'];
 const TIME_OPTIONS: { id: TimeFilter; label: string }[] = [
   { id: 'All', label: 'Any Time' },
