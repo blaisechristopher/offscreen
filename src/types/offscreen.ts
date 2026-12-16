@@ -1,0 +1,110 @@
+export type AppTab = 'quest' | 'timer' | 'scrapbook' | 'bucket';
+
+export type WhereLocation = 'At Home' | 'Walk / Bike' | 'With Friends';
+export type WhereFilter = 'Anywhere' | WhereLocation;
+
+export type VibeCategory = 'Creative' | 'Outdoors' | 'Social' | 'Cozy Solo' | 'Active';
+export type VibeFilter = 'All' | VibeCategory;
+
+export type BucketCategory = 'Skill to Learn' | 'Book & Media' | 'Neighborhood' | 'Hangout';
+
+export type MoodId = 'calm' | 'energized' | 'inspired' | 'connected' | 'proud';
+
+export interface MoodOption {
+  id: MoodId;
+  emoji: string;
+  label: string;
+}
+
+export interface Activity {
+  id: string;
+  title: string;
+  where: WhereLocation;
+  vibe: VibeCategory;
+  durationMinutes: number;
+  isCustom?: boolean;
+  createdAt?: string;
+}
+
+export interface MemoryEntry {
+  id: string;
+  activityTitle: string;
+  where: WhereLocation;
+  vibe: VibeCategory;
+  durationMinutes: number;
+  mood: MoodId;
+  note: string;
+  completedAt: string; // ISO string
+  isCustomQuest?: boolean;
+}
+
+export interface BucketItem {
+  id: string;
+  title: string;
+  category: BucketCategory;
+  completed: boolean;
+  createdAt: string;
+  completedAt?: string;
+}
+
+export interface UserProfile {
+  uid: string;
+  displayName: string;
+  email: string | null;
+  photoURL: string | null;
+  isDemo: boolean;
+}
+
+export interface OfflineStats {
+  totalHours: number;
+  totalMinutes: number;
+  questsCompleted: number;
+  currentStreak: number;
+}
+
+export type BadgeId =
+  | 'first-step'
+  | 'hourglass'
+  | 'ten-hour-club'
+  | 'twenty-five-hour-club'
+  | 'hat-trick'
+  | 'unstoppable-week'
+  | 'homebody-artist'
+  | 'fresh-air-fan'
+  | 'squad-goals'
+  | 'cozy-soul'
+  | 'quest-crafter'
+  | 'bucket-lister';
+
+export interface RankDefinition {
+  level: number;
+  title: string;
+  minXp: number;
+}
+
+export interface BadgeDefinition {
+  id: BadgeId;
+  name: string;
+  description: string;
+  accent: 'sage' | 'terracotta';
+}
+
+export interface ProgressionState {
+  xp: number;
+  level: number;
+  unlockedBadges: Partial<Record<BadgeId, string>>; // badgeId -> ISO unlockedAt
+}
+
+export interface XpBreakdown {
+  timeXp: number;
+  questBonusXp: number;
+  streakMultiplier: number;
+  streakBonusXp: number;
+  totalXp: number;
+}
+
+export interface QuestEffortMeta {
+  tierLabel: 'Quick' | 'Standard' | 'Deep Dive';
+  durationLabel: string;
+  xpReward: number;
+}
