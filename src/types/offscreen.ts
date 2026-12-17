@@ -109,3 +109,31 @@ export interface QuestEffortMeta {
   durationLabel: string;
   xpReward: number;
 }
+
+export type TimerPresetMinutes = 20 | 45 | 60 | 120 | null; // null = Open-Ended
+
+export interface PersistedWorkspaceState {
+  activeTab: AppTab;
+  whereFilter: WhereFilter;
+  vibeFilter: VibeFilter;
+  timeFilter: TimeFilter;
+  selectedQuestId: string | null;
+  timerQuestId: string | null;
+  customSessionTitle: string;
+  goalMinutes: TimerPresetMinutes;
+  accumulatedSeconds: number;
+  isRunning: boolean;
+  hasStarted: boolean;
+  runStartMs: number | null;
+}
+
+export interface PersistedUserSnapshot {
+  version: 2;
+  updatedAt: number;
+  customActivities: Activity[];
+  memories: MemoryEntry[];
+  bucketList: BucketItem[];
+  progression: ProgressionState;
+  workspace: PersistedWorkspaceState;
+}
+

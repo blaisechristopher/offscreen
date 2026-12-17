@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Play, Pause, CheckCircle2, RotateCcw, Compass } from 'lucide-react';
-import type { Activity } from '../types/offscreen';
+import type { Activity, TimerPresetMinutes } from '../types/offscreen';
 import {
   buildWavyArcPath,
   PIXEL_EASE,
@@ -11,7 +11,7 @@ import {
 } from '../utils/motion';
 import { formatClockSeconds } from '../utils/offscreenLogic';
 
-export type TimerPresetMinutes = 20 | 45 | 60 | 120 | null; // null = Open-Ended
+export type { TimerPresetMinutes };
 
 interface PresentTimerProps {
   quest: Activity | null;

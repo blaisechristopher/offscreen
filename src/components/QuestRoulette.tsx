@@ -21,6 +21,7 @@ interface QuestRouletteProps {
   onChangeWhere: (where: WhereFilter) => void;
   onChangeVibe: (vibe: VibeFilter) => void;
   onChangeTime: (time: TimeFilter) => void;
+  onResetFilters?: () => void;
   onSelectQuest: (quest: Activity) => void;
   onAcceptQuest: (quest: Activity) => void;
   onOpenAddIdea: () => void;
@@ -45,6 +46,7 @@ export const QuestRoulette: React.FC<QuestRouletteProps> = ({
   onChangeWhere,
   onChangeVibe,
   onChangeTime,
+  onResetFilters,
   onSelectQuest,
   onAcceptQuest,
   onOpenAddIdea,
@@ -88,6 +90,11 @@ export const QuestRoulette: React.FC<QuestRouletteProps> = ({
   };
 
   const handleResetFilters = () => {
+    if (onResetFilters) {
+      setSpinNonce((n) => n + 1);
+      onResetFilters();
+      return;
+    }
     onChangeWhere('Anywhere');
     onChangeVibe('All');
     onChangeTime('All');

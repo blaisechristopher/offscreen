@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { AddIdeaModal } from './components/AddIdeaModal';
 import { AuthLanding } from './components/AuthLanding';
@@ -11,26 +11,20 @@ import { ScrapbookView } from './components/ScrapbookView';
 import { BUILT_IN_ACTIVITIES, FIELD_STAMPS } from './data/activities';
 import {
   DEMO_USER,
-  addFirebaseActivity,
-  addFirebaseBucketItem,
-  addFirebaseMemory,
-  deleteFirebaseBucketItem,
-  deleteFirebaseMemory,
+  createEmptySnapshot,
+  formatFirestoreError,
   getDemoSessionActive,
   isFirebaseConfigured,
-  loadDemoData,
-  saveDemoActivities,
-  saveDemoBucketList,
-  saveDemoMemories,
-  saveDemoProgression,
-  saveFirebaseProgression,
+  loadDemoSnapshot,
+  loadLocalUserSnapshot,
+  saveFirebaseUserSnapshot,
+  saveLocalUserSnapshot,
   setDemoSessionActive,
   signInWithEmail,
   signInWithGoogle,
   signOutAccount,
   subscribeToFirebaseAuth,
-  subscribeToUserCollections,
-  updateFirebaseBucketItem,
+  subscribeToFirebaseUserSnapshot,
 } from './services/firebaseClient';
 import type {
   Activity,
@@ -39,6 +33,8 @@ import type {
   BucketItem,
   MemoryEntry,
   MoodId,
+  PersistedUserSnapshot,
+  PersistedWorkspaceState,
   ProgressionState,
   TimeFilter,
   UserProfile,
@@ -55,6 +51,11 @@ import {
   getRankProgress,
   pickRandomQuest,
 } from './utils/offscreenLogic';
+import {
+  DEFAULT_WORKSPACE_STATE,
+  chooseLatestSnapshot,
+  computeElapsedFromWorkspace,
+} from './utils/persistenceLogic';
 
 interface PendingLogContext {
   activityTitle: string;
@@ -93,18 +94,7 @@ export default function App() {
     return null;
   });
 
-  const [activeTab, setActiveTab] = useState<AppTab>('quest');
   const [tabDirection, setTabDirection] = useState(0);
-  const [whereFilter, setWhereFilter] = useState<WhereFilter>('Anywhere');
-  const [vibeFilter, setVibeFilter] = useState<VibeFilter>('All');
-  const [timeFilter, setTimeFilter] = useState<TimeFilter>('All');
-
-  const handleSwitchTab = (nextTab: AppTab) => {
-    if (nextTab === activeTab) return;
-    setTabDirection(getTabDirection(activeTab, nextTab));
-    setActiveTab(nextTab);
-  };
-
   const [customActivities, setCustomActivities] = useState<Activity[]>([]);
   const [memories, setMemories] = useState<MemoryEntry[]>([]);
   const [bucketList, setBucketList] = useState<BucketItem[]>([]);
@@ -113,25 +103,159 @@ export default function App() {
     level: 1,
     unlockedBadges: {},
   });
+  const [workspace, setWorkspace] = useState<PersistedWorkspaceState>({
+    ...DEFAULT_WORKSPACE_STATE,
+  });
   const [syncError, setSyncError] = useState<string | null>(null);
-
-  const [selectedQuest, setSelectedQuest] = useState<Activity | null>(
-    () => BUILT_IN_ACTIVITIES[0],
-  );
-
-  // Present Mode Timer State (drift-free timestamp tracking)
-  const [timerQuest, setTimerQuest] = useState<Activity | null>(null);
-  const [customSessionTitle, setCustomSessionTitle] = useState('');
-  const [goalMinutes, setGoalMinutes] = useState<TimerPresetMinutes>(20);
-  const [accumulatedSeconds, setAccumulatedSeconds] = useState(0);
-  const [isRunning, setIsRunning] = useState(false);
-  const [hasStarted, setHasStarted] = useState(false);
   const [tickNowMs, setTickNowMs] = useState(() => Date.now());
-  const runStartMsRef = useRef<number | null>(null);
 
   // Modals
   const [isAddIdeaOpen, setIsAddIdeaOpen] = useState(false);
   const [pendingLog, setPendingLog] = useState<PendingLogContext | null>(null);
+
+  // Synchronous snapshot ref prevents stale closures and ensures every action persists immediately
+  const snapshotRef = useRef<PersistedUserSnapshot>(createEmptySnapshot());
+  const userRef = useRef<UserProfile | null>(user);
+  userRef.current = user;
+
+  const cloudDebounceRef = useRef<number | null>(null);
+  const pendingCloudSnapshotRef = useRef<PersistedUserSnapshot | null>(null);
+
+  const applySnapshotToState = useCallback((snap: PersistedUserSnapshot) => {
+    snapshotRef.current = snap;
+    setCustomActivities(snap.customActivities);
+    setMemories(snap.memories);
+    setBucketList(snap.bucketList);
+    setProgression(snap.progression);
+    setWorkspace(snap.workspace);
+    setTickNowMs(Date.now());
+  }, []);
+
+  const flushPendingCloudSync = useCallback(async () => {
+    if (cloudDebounceRef.current !== null) {
+      window.clearTimeout(cloudDebounceRef.current);
+      cloudDebounceRef.current = null;
+    }
+    const pending = pendingCloudSnapshotRef.current;
+    const activeUser = userRef.current;
+    pendingCloudSnapshotRef.current = null;
+
+    if (!pending || !activeUser || activeUser.isDemo || !firebaseReady) {
+      return;
+    }
+
+    try {
+      await saveFirebaseUserSnapshot(activeUser.uid, pending);
+      setSyncError(null);
+    } catch (err) {
+      setSyncError(formatFirestoreError(err));
+    }
+  }, [firebaseReady]);
+
+  const persistSnapshot = useCallback(
+    async (
+      nextSnap: PersistedUserSnapshot,
+      options?: { debounceCloudMs?: number; awaitCloud?: boolean },
+    ) => {
+      const activeUser = userRef.current;
+      if (!activeUser) return;
+
+      const monotonicUpdatedAt = Math.max(Date.now(), snapshotRef.current.updatedAt + 1);
+      const stamped: PersistedUserSnapshot = {
+        ...nextSnap,
+        version: 2,
+        updatedAt: monotonicUpdatedAt,
+      };
+
+      applySnapshotToState(stamped);
+      saveLocalUserSnapshot(activeUser.uid, stamped);
+
+      if (activeUser.isDemo || !firebaseReady) {
+        return;
+      }
+
+      if (cloudDebounceRef.current !== null) {
+        window.clearTimeout(cloudDebounceRef.current);
+        cloudDebounceRef.current = null;
+      }
+
+      if (options?.debounceCloudMs && options.debounceCloudMs > 0) {
+        pendingCloudSnapshotRef.current = stamped;
+        cloudDebounceRef.current = window.setTimeout(() => {
+          void flushPendingCloudSync();
+        }, options.debounceCloudMs);
+        return;
+      }
+
+      pendingCloudSnapshotRef.current = null;
+      let timedOut = false;
+
+      const cloudWrite = saveFirebaseUserSnapshot(activeUser.uid, stamped)
+        .then(() => {
+          setSyncError(null);
+        })
+        .catch((err) => {
+          const msg = formatFirestoreError(err);
+          setSyncError(msg);
+          if (options?.awaitCloud && !timedOut) {
+            throw new Error(msg);
+          }
+        });
+
+      if (!options?.awaitCloud) {
+        return;
+      }
+
+      await Promise.race([
+        cloudWrite,
+        new Promise<void>((resolve) => {
+          window.setTimeout(() => {
+            timedOut = true;
+            resolve();
+          }, 2200);
+        }),
+      ]);
+    },
+    [applySnapshotToState, firebaseReady, flushPendingCloudSync],
+  );
+
+  const persistWorkspacePatch = useCallback(
+    (
+      patch: Partial<PersistedWorkspaceState>,
+      options?: { debounceCloudMs?: number; awaitCloud?: boolean },
+    ) => {
+      const current = snapshotRef.current;
+      void persistSnapshot(
+        {
+          ...current,
+          workspace: {
+            ...current.workspace,
+            ...patch,
+          },
+        },
+        options,
+      );
+    },
+    [persistSnapshot],
+  );
+
+  // Flush any debounced writes if user hides/closes/reloads page
+  useEffect(() => {
+    const handlePageHide = () => {
+      void flushPendingCloudSync();
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        void flushPendingCloudSync();
+      }
+    };
+    window.addEventListener('pagehide', handlePageHide);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [flushPendingCloudSync]);
 
   // Subscribe to Firebase Auth if configured
   useEffect(() => {
@@ -146,51 +270,99 @@ export default function App() {
     });
   }, [firebaseReady]);
 
-  // Load Demo Mode data or subscribe to Firestore collections
+  // Hydrate immediately from local cache and subscribe to atomic Firebase user document
   useEffect(() => {
-    if (!user) return;
-
-    if (user.isDemo || !firebaseReady) {
-      const seeded = loadDemoData();
-      setCustomActivities(seeded.customActivities);
-      setMemories(seeded.memories);
-      setBucketList(seeded.bucketList);
-      setProgression(seeded.progression);
+    if (!user) {
+      if (cloudDebounceRef.current !== null) {
+        window.clearTimeout(cloudDebounceRef.current);
+        cloudDebounceRef.current = null;
+      }
+      pendingCloudSnapshotRef.current = null;
+      applySnapshotToState(createEmptySnapshot());
       return;
     }
 
-    return subscribeToUserCollections(user.uid, {
-      onActivities: setCustomActivities,
-      onMemories: setMemories,
-      onBucketList: setBucketList,
-      onProgression: setProgression,
+    if (user.isDemo || !firebaseReady) {
+      const demoSnap = loadDemoSnapshot();
+      applySnapshotToState(demoSnap);
+      return;
+    }
+
+    // Instant local hydration before cloud stream responds
+    const initialLocal = loadLocalUserSnapshot(user.uid);
+    if (initialLocal) {
+      applySnapshotToState(initialLocal);
+    } else {
+      applySnapshotToState(createEmptySnapshot());
+    }
+
+    return subscribeToFirebaseUserSnapshot(user.uid, {
+      onSnapshot: (cloudSnap, isMigratedLegacy) => {
+        const currentLocal =
+          snapshotRef.current.updatedAt > 0
+            ? snapshotRef.current
+            : loadLocalUserSnapshot(user.uid);
+        const { winner, shouldPushLocalToCloud } = chooseLatestSnapshot(
+          currentLocal,
+          cloudSnap,
+        );
+
+        if (!winner) return;
+
+        applySnapshotToState(winner);
+        saveLocalUserSnapshot(user.uid, winner);
+
+        if (shouldPushLocalToCloud || isMigratedLegacy) {
+          saveFirebaseUserSnapshot(user.uid, winner)
+            .then(() => setSyncError(null))
+            .catch((err) => setSyncError(formatFirestoreError(err)));
+        }
+      },
       onError: (msg) => setSyncError(msg),
     });
-  }, [user, firebaseReady]);
+  }, [user, firebaseReady, applySnapshotToState]);
 
   // Timer interval while running
   useEffect(() => {
-    if (!isRunning) return;
+    if (!workspace.isRunning) return;
+    setTickNowMs(Date.now());
     const id = window.setInterval(() => {
       setTickNowMs(Date.now());
     }, 500);
     return () => window.clearInterval(id);
-  }, [isRunning]);
+  }, [workspace.isRunning]);
 
-  const elapsedSeconds = useMemo(() => {
-    if (!isRunning || runStartMsRef.current === null) {
-      return accumulatedSeconds;
-    }
-    const delta = Math.max(0, Math.floor((tickNowMs - runStartMsRef.current) / 1000));
-    return accumulatedSeconds + delta;
-  }, [accumulatedSeconds, isRunning, tickNowMs]);
+  const elapsedSeconds = useMemo(
+    () => computeElapsedFromWorkspace(workspace, tickNowMs),
+    [workspace, tickNowMs],
+  );
 
   const allActivities = useMemo(
     () => [...customActivities, ...BUILT_IN_ACTIVITIES],
     [customActivities],
   );
 
+  const selectedQuest = useMemo(() => {
+    if (workspace.selectedQuestId) {
+      const found = allActivities.find((a) => a.id === workspace.selectedQuestId);
+      if (found) return found;
+    }
+    return BUILT_IN_ACTIVITIES[0] ?? null;
+  }, [allActivities, workspace.selectedQuestId]);
+
+  const timerQuest = useMemo(() => {
+    if (!workspace.timerQuestId) return null;
+    return allActivities.find((a) => a.id === workspace.timerQuestId) ?? null;
+  }, [allActivities, workspace.timerQuestId]);
+
   const stats = useMemo(() => computeOfflineStats(memories), [memories]);
+
+  const handleSwitchTab = (nextTab: AppTab) => {
+    const currentTab = snapshotRef.current.workspace.activeTab;
+    if (nextTab === currentTab) return;
+    setTabDirection(getTabDirection(currentTab, nextTab));
+    persistWorkspacePatch({ activeTab: nextTab });
+  };
 
   const handleEnterDemoMode = () => {
     setDemoSessionActive(true);
@@ -214,34 +386,84 @@ export default function App() {
 
   const handleSignOut = async () => {
     if (!user) return;
-    setIsRunning(false);
-    runStartMsRef.current = null;
+    await flushPendingCloudSync();
     await signOutAccount(user.isDemo);
     setUser(null);
     setTabDirection(0);
-    setActiveTab('quest');
+    setSyncError(null);
   };
 
   const handleChangeWhere = (where: WhereFilter) => {
-    setWhereFilter(where);
-    const next = pickRandomQuest(allActivities, where, vibeFilter, null, Math.random, timeFilter);
-    if (next) setSelectedQuest(next);
+    const ws = snapshotRef.current.workspace;
+    const next = pickRandomQuest(
+      allActivities,
+      where,
+      ws.vibeFilter,
+      null,
+      Math.random,
+      ws.timeFilter,
+    );
+    persistWorkspacePatch({
+      whereFilter: where,
+      selectedQuestId: next ? next.id : ws.selectedQuestId,
+    });
   };
 
   const handleChangeVibe = (vibe: VibeFilter) => {
-    setVibeFilter(vibe);
-    const next = pickRandomQuest(allActivities, whereFilter, vibe, null, Math.random, timeFilter);
-    if (next) setSelectedQuest(next);
+    const ws = snapshotRef.current.workspace;
+    const next = pickRandomQuest(
+      allActivities,
+      ws.whereFilter,
+      vibe,
+      null,
+      Math.random,
+      ws.timeFilter,
+    );
+    persistWorkspacePatch({
+      vibeFilter: vibe,
+      selectedQuestId: next ? next.id : ws.selectedQuestId,
+    });
   };
 
   const handleChangeTime = (time: TimeFilter) => {
-    setTimeFilter(time);
-    const next = pickRandomQuest(allActivities, whereFilter, vibeFilter, null, Math.random, time);
-    if (next) setSelectedQuest(next);
+    const ws = snapshotRef.current.workspace;
+    const next = pickRandomQuest(
+      allActivities,
+      ws.whereFilter,
+      ws.vibeFilter,
+      null,
+      Math.random,
+      time,
+    );
+    persistWorkspacePatch({
+      timeFilter: time,
+      selectedQuestId: next ? next.id : ws.selectedQuestId,
+    });
+  };
+
+  const handleResetFilters = () => {
+    const ws = snapshotRef.current.workspace;
+    const next = pickRandomQuest(
+      allActivities,
+      'Anywhere',
+      'All',
+      ws.selectedQuestId,
+      Math.random,
+      'All',
+    );
+    persistWorkspacePatch({
+      whereFilter: 'Anywhere',
+      vibeFilter: 'All',
+      timeFilter: 'All',
+      selectedQuestId: next ? next.id : ws.selectedQuestId,
+    });
+  };
+
+  const handleSelectQuest = (quest: Activity) => {
+    persistWorkspacePatch({ selectedQuestId: quest.id });
   };
 
   const handleAcceptQuest = (quest: Activity) => {
-    setTimerQuest(quest);
     const snapped: TimerPresetMinutes =
       quest.durationMinutes <= 25
         ? 20
@@ -250,58 +472,90 @@ export default function App() {
           : quest.durationMinutes <= 75
             ? 60
             : 120;
-    setGoalMinutes(snapped);
-    setAccumulatedSeconds(0);
-    setIsRunning(false);
-    setHasStarted(false);
-    runStartMsRef.current = null;
-    handleSwitchTab('timer');
+
+    setTabDirection(getTabDirection(snapshotRef.current.workspace.activeTab, 'timer'));
+    persistWorkspacePatch({
+      timerQuestId: quest.id,
+      goalMinutes: snapped,
+      accumulatedSeconds: 0,
+      isRunning: false,
+      hasStarted: false,
+      runStartMs: null,
+      activeTab: 'timer',
+    });
+  };
+
+  const handleChangeCustomTitle = (title: string) => {
+    persistWorkspacePatch({ customSessionTitle: title }, { debounceCloudMs: 350 });
+  };
+
+  const handleSelectGoal = (minutes: TimerPresetMinutes) => {
+    persistWorkspacePatch({ goalMinutes: minutes });
   };
 
   const handleStartOrResumeTimer = () => {
-    runStartMsRef.current = Date.now();
-    setTickNowMs(Date.now());
-    setIsRunning(true);
-    setHasStarted(true);
+    const now = Date.now();
+    setTickNowMs(now);
+    persistWorkspacePatch({
+      runStartMs: now,
+      isRunning: true,
+      hasStarted: true,
+    });
   };
 
   const handlePauseTimer = () => {
-    if (runStartMsRef.current !== null) {
-      const delta = Math.max(0, Math.floor((Date.now() - runStartMsRef.current) / 1000));
-      setAccumulatedSeconds((prev) => prev + delta);
-      runStartMsRef.current = null;
-    }
-    setIsRunning(false);
+    const ws = snapshotRef.current.workspace;
+    const total = computeElapsedFromWorkspace(ws, Date.now());
+    persistWorkspacePatch({
+      accumulatedSeconds: total,
+      isRunning: false,
+      runStartMs: null,
+    });
   };
 
   const handleResetTimer = () => {
-    runStartMsRef.current = null;
-    setAccumulatedSeconds(0);
-    setIsRunning(false);
-    setHasStarted(false);
+    persistWorkspacePatch({
+      accumulatedSeconds: 0,
+      isRunning: false,
+      hasStarted: false,
+      runStartMs: null,
+    });
   };
 
   const handleCompleteSession = () => {
-    const finalSeconds = elapsedSeconds;
-    handlePauseTimer();
+    const current = snapshotRef.current;
+    const ws = current.workspace;
+    const finalSeconds = computeElapsedFromWorkspace(ws, Date.now());
+
+    if (ws.isRunning) {
+      persistWorkspacePatch({
+        accumulatedSeconds: finalSeconds,
+        isRunning: false,
+        runStartMs: null,
+      });
+    }
+
+    const activeTimerQuest = ws.timerQuestId
+      ? allActivities.find((a) => a.id === ws.timerQuestId) ?? null
+      : null;
 
     const activeTitle =
-      timerQuest?.title ||
-      customSessionTitle.trim() ||
+      activeTimerQuest?.title ||
+      ws.customSessionTitle.trim() ||
       'Unplugged offline session';
 
     const elapsedMinutes = Math.round(finalSeconds / 60);
     const suggested =
       elapsedMinutes >= 5
         ? elapsedMinutes
-        : goalMinutes ?? timerQuest?.durationMinutes ?? 20;
+        : ws.goalMinutes ?? activeTimerQuest?.durationMinutes ?? 20;
 
     setPendingLog({
       activityTitle: activeTitle,
-      where: timerQuest?.where ?? 'At Home',
-      vibe: timerQuest?.vibe ?? 'Cozy Solo',
+      where: activeTimerQuest?.where ?? 'At Home',
+      vibe: activeTimerQuest?.vibe ?? 'Cozy Solo',
       suggestedMinutes: suggested,
-      isCustomQuest: Boolean(timerQuest?.isCustom),
+      isCustomQuest: Boolean(activeTimerQuest?.isCustom),
     });
   };
 
@@ -312,24 +566,28 @@ export default function App() {
     durationMinutes: number;
   }) => {
     if (!user) return;
-    if (user.isDemo || !firebaseReady) {
-      const newActivity: Activity = {
-        id: `custom-${Date.now()}`,
-        ...payload,
-        isCustom: true,
-        createdAt: new Date().toISOString(),
-      };
-      const updated = [newActivity, ...customActivities];
-      setCustomActivities(updated);
-      saveDemoActivities(updated);
-      setWhereFilter('Anywhere');
-      setVibeFilter('All');
-      setTimeFilter('All');
-      setSelectedQuest(newActivity);
-      return;
-    }
+    const current = snapshotRef.current;
+    const newActivity: Activity = {
+      id: `custom-${Date.now()}`,
+      ...payload,
+      isCustom: true,
+      createdAt: new Date().toISOString(),
+    };
 
-    await addFirebaseActivity(user.uid, payload);
+    await persistSnapshot(
+      {
+        ...current,
+        customActivities: [newActivity, ...current.customActivities],
+        workspace: {
+          ...current.workspace,
+          whereFilter: 'Anywhere',
+          vibeFilter: 'All',
+          timeFilter: 'All',
+          selectedQuestId: newActivity.id,
+        },
+      },
+      { awaitCloud: true },
+    );
   };
 
   const handleSaveMemory = async (payload: {
@@ -344,6 +602,7 @@ export default function App() {
       throw new Error('No active user session.');
     }
 
+    const current = snapshotRef.current;
     const completedAt = new Date().toISOString();
     const isCustomQuest = Boolean(pendingLog?.isCustomQuest);
 
@@ -354,23 +613,24 @@ export default function App() {
       isCustomQuest,
     };
 
-    const nextMemories = [newMemory, ...memories];
+    const nextMemories = [newMemory, ...current.memories];
     const nextBucketList = pendingLog?.bucketItemId
-      ? bucketList.map((b) =>
+      ? current.bucketList.map((b) =>
           b.id === pendingLog.bucketItemId ? { ...b, completed: true, completedAt } : b,
         )
-      : bucketList;
+      : current.bucketList;
 
-    const xpEarnedInfo = calculateSessionXp(payload.durationMinutes, stats.currentStreak);
-    const previousLevel = progression.level;
-    const nextXp = progression.xp + xpEarnedInfo.totalXp;
+    const currentStats = computeOfflineStats(current.memories);
+    const xpEarnedInfo = calculateSessionXp(payload.durationMinutes, currentStats.currentStreak);
+    const previousLevel = current.progression.level;
+    const nextXp = current.progression.xp + xpEarnedInfo.totalXp;
     const nextRankInfo = getRankProgress(nextXp);
 
     const { unlockedBadges, newlyUnlockedIds } = evaluateUnlockedBadges({
       memories: nextMemories,
       bucketList: nextBucketList,
-      customActivities,
-      existingUnlocked: progression.unlockedBadges,
+      customActivities: current.customActivities,
+      existingUnlocked: current.progression.unlockedBadges,
       nowIso: completedAt,
     });
 
@@ -380,34 +640,23 @@ export default function App() {
       unlockedBadges,
     };
 
-    if (user.isDemo || !firebaseReady) {
-      setMemories(nextMemories);
-      saveDemoMemories(nextMemories);
-
-      if (pendingLog?.bucketItemId) {
-        setBucketList(nextBucketList);
-        saveDemoBucketList(nextBucketList);
-      }
-
-      setProgression(nextProgression);
-      saveDemoProgression(nextProgression);
-    } else {
-      await addFirebaseMemory(user.uid, {
-        ...payload,
-        completedAt,
-        isCustomQuest,
-      });
-      if (pendingLog?.bucketItemId) {
-        await updateFirebaseBucketItem(user.uid, pendingLog.bucketItemId, {
-          completed: true,
-          completedAt,
-        });
-      }
-      await saveFirebaseProgression(user.uid, nextProgression);
-    }
-
-    handleResetTimer();
-    setCustomSessionTitle('');
+    await persistSnapshot(
+      {
+        ...current,
+        memories: nextMemories,
+        bucketList: nextBucketList,
+        progression: nextProgression,
+        workspace: {
+          ...current.workspace,
+          accumulatedSeconds: 0,
+          isRunning: false,
+          hasStarted: false,
+          runStartMs: null,
+          customSessionTitle: '',
+        },
+      },
+      { awaitCloud: true },
+    );
 
     const newlyUnlockedBadges = FIELD_STAMPS.filter((b) => newlyUnlockedIds.includes(b.id));
     return {
@@ -426,36 +675,26 @@ export default function App() {
 
   const handleDeleteMemory = async (id: string) => {
     if (!user) return;
-    if (user.isDemo || !firebaseReady) {
-      const updated = memories.filter((m) => m.id !== id);
-      setMemories(updated);
-      saveDemoMemories(updated);
-      return;
-    }
-    await deleteFirebaseMemory(user.uid, id);
+    const current = snapshotRef.current;
+    await persistSnapshot({
+      ...current,
+      memories: current.memories.filter((m) => m.id !== id),
+    });
   };
 
   const handleAddBucketItem = async (title: string, category: BucketCategory) => {
     if (!user) return;
-    const createdAt = new Date().toISOString();
-    if (user.isDemo || !firebaseReady) {
-      const newItem: BucketItem = {
-        id: `buck-${Date.now()}`,
-        title,
-        category,
-        completed: false,
-        createdAt,
-      };
-      const updated = [newItem, ...bucketList];
-      setBucketList(updated);
-      saveDemoBucketList(updated);
-      return;
-    }
-    await addFirebaseBucketItem(user.uid, {
+    const current = snapshotRef.current;
+    const newItem: BucketItem = {
+      id: `buck-${Date.now()}`,
       title,
       category,
       completed: false,
-      createdAt,
+      createdAt: new Date().toISOString(),
+    };
+    await persistSnapshot({
+      ...current,
+      bucketList: [newItem, ...current.bucketList],
     });
   };
 
@@ -472,13 +711,11 @@ export default function App() {
 
   const handleDeleteBucketItem = async (id: string) => {
     if (!user) return;
-    if (user.isDemo || !firebaseReady) {
-      const updated = bucketList.filter((b) => b.id !== id);
-      setBucketList(updated);
-      saveDemoBucketList(updated);
-      return;
-    }
-    await deleteFirebaseBucketItem(user.uid, id);
+    const current = snapshotRef.current;
+    await persistSnapshot({
+      ...current,
+      bucketList: current.bucketList.filter((b) => b.id !== id),
+    });
   };
 
   return (
@@ -493,11 +730,11 @@ export default function App() {
       ) : (
         <div className="min-h-screen bg-[#FAF8F5] text-[#1C1B18] flex flex-col">
           <Navigation
-            activeTab={activeTab}
+            activeTab={workspace.activeTab}
             onSelectTab={handleSwitchTab}
             user={user}
             onSignOut={handleSignOut}
-            timerRunning={isRunning}
+            timerRunning={workspace.isRunning}
             progression={progression}
           />
 
@@ -520,38 +757,39 @@ export default function App() {
 
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
-                key={activeTab}
+                key={workspace.activeTab}
                 initial={{ opacity: 0, y: 10, x: tabDirection * 10 }}
                 animate={{ opacity: 1, y: 0, x: 0 }}
                 exit={{ opacity: 0, y: -6, x: tabDirection * -8 }}
                 transition={{ duration: 0.22, ease: PIXEL_EASE }}
               >
-                {activeTab === 'quest' && (
+                {workspace.activeTab === 'quest' && (
                   <QuestRoulette
                     activities={allActivities}
                     activeQuest={selectedQuest}
-                    whereFilter={whereFilter}
-                    vibeFilter={vibeFilter}
-                    timeFilter={timeFilter}
+                    whereFilter={workspace.whereFilter}
+                    vibeFilter={workspace.vibeFilter}
+                    timeFilter={workspace.timeFilter}
                     onChangeWhere={handleChangeWhere}
                     onChangeVibe={handleChangeVibe}
                     onChangeTime={handleChangeTime}
-                    onSelectQuest={setSelectedQuest}
+                    onResetFilters={handleResetFilters}
+                    onSelectQuest={handleSelectQuest}
                     onAcceptQuest={handleAcceptQuest}
                     onOpenAddIdea={() => setIsAddIdeaOpen(true)}
                   />
                 )}
 
-                {activeTab === 'timer' && (
+                {workspace.activeTab === 'timer' && (
                   <PresentTimer
                     quest={timerQuest}
-                    customSessionTitle={customSessionTitle}
-                    onChangeCustomTitle={setCustomSessionTitle}
-                    goalMinutes={goalMinutes}
-                    onSelectGoal={setGoalMinutes}
+                    customSessionTitle={workspace.customSessionTitle}
+                    onChangeCustomTitle={handleChangeCustomTitle}
+                    goalMinutes={workspace.goalMinutes}
+                    onSelectGoal={handleSelectGoal}
                     elapsedSeconds={elapsedSeconds}
-                    isRunning={isRunning}
-                    hasStarted={hasStarted}
+                    isRunning={workspace.isRunning}
+                    hasStarted={workspace.hasStarted}
                     onStartOrResume={handleStartOrResumeTimer}
                     onPause={handlePauseTimer}
                     onReset={handleResetTimer}
@@ -560,7 +798,7 @@ export default function App() {
                   />
                 )}
 
-                {activeTab === 'scrapbook' && (
+                {workspace.activeTab === 'scrapbook' && (
                   <ScrapbookView
                     memories={memories}
                     stats={stats}
@@ -570,7 +808,7 @@ export default function App() {
                   />
                 )}
 
-                {activeTab === 'bucket' && (
+                {workspace.activeTab === 'bucket' && (
                   <BucketListView
                     items={bucketList}
                     onAddItem={handleAddBucketItem}
